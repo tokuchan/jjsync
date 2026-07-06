@@ -216,3 +216,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# approvaltests: mismatch output, never committed (the .approved.* counterpart is)
+*.received.txt
+*.received.json

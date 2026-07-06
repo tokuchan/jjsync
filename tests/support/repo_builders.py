@@ -1,0 +1,52 @@
+import os
+import subprocess
+from pathlib import Path
+
+# Fixed identity/dates so real git commit hashes are reproducible when repo
+# construction (content, message, git version) doesn't change — the regex
+# scrubber in approval tests is the safety net for when it does.
+FROZEN_GIT_ENV = {
+    "GIT_AUTHOR_NAME": "Test",
+    "GIT_AUTHOR_EMAIL": "test@example.com",
+    "GIT_COMMITTER_NAME": "Test",
+    "GIT_COMMITTER_EMAIL": "test@example.com",
+    "GIT_AUTHOR_DATE": "2020-01-01T00:00:00+00:00",
+    "GIT_COMMITTER_DATE": "2020-01-01T00:00:00+00:00",
+}
+
+
+def _run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> str:
+    full_env = {**os.environ, **FROZEN_GIT_ENV, **(env or {})}
+    result = subprocess.run(
+        cmd, cwd=cwd, env=full_env, check=True, capture_output=True, text=True
+    )
+    return result.stdout
+
+
+def init_git_repo(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    _run(["git", "init", "-q", "-b", "main"], cwd=path)
+    (path / "README.md").write_text("hello\n")
+    _run(["git", "add", "README.md"], cwd=path)
+    _run(["git", "commit", "-q", "-m", "initial commit"], cwd=path)
+    return path
+
+
+def init_jj_repo(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    _run(["jj", "git", "init", "--colocate"], cwd=path)
+    _run(["jj", "config", "set", "--repo", "user.name", "Test"], cwd=path)
+    _run(["jj", "config", "set", "--repo", "user.email", "test@example.com"], cwd=path)
+    (path / "README.md").write_text("hello\n")
+    _run(["jj", "bookmark", "create", "main", "-r", "@"], cwd=path)
+    _run(["jj", "commit", "-q", "-m", "initial commit"], cwd=path)
+    return path
+
+
+def add_remote(repo_path: Path, name: str, remote_path: Path) -> None:
+    _run(["git", "remote", "add", name, str(remote_path)], cwd=repo_path)
+
+
+def make_drop_branch(repo_path: Path, sender_id: str, encoded_target: str, ref: str = "HEAD") -> None:
+    branch = f"refs/heads/synced/{sender_id}/{encoded_target}"
+    _run(["git", "update-ref", branch, ref], cwd=repo_path)

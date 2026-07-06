@@ -1,0 +1,32 @@
+[project]
+name = "jjsync"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Sean Spillane", email = "sean@spillane.us" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "click>=8.4.2",
+    "rich>=15.0.0",
+]
+
+[project.scripts]
+jjsync = "jjsync.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.30,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "approvaltests>=18.2.0",
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+markers = [
+    "unit: pure logic, no subprocess",
+    "integration: drives real jj/git subprocesses against temp repos",
+    "approval: compares rendered output against a committed .approved file",
+]
