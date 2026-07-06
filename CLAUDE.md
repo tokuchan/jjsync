@@ -27,7 +27,12 @@ are a **checklist, not a spec** — when you pick one up, replace it with a real
 test for the one behavior it names; do not bulk-implement code to satisfy several
 stub shapes at once.
 
-Use `/commit` to create each commit, with the behavior name as the hint.
+Use `/commit` to create each commit, with the behavior name as the hint. If
+`/commit` doesn't resolve in your environment, create the commit directly via
+`git commit` with the same behavior-name convention — don't skip committing.
+If GPG commit signing fails non-interactively (pinentry timeout, no agent),
+that's an environment problem, not license to silently pass `--no-gpg-sign`:
+ask the user how they want to proceed, same as any other signing bypass.
 
 Do not push to any remote until the full plan (see the plan file referenced in
 this project's `/grill-with-docs` session) is complete.
