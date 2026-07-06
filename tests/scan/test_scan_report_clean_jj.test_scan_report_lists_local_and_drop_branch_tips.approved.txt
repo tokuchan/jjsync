@@ -1,0 +1,5 @@
+Target: main
+Node:   asgard
+Backend: jj
+ refs/heads/main     <sha:0>  local bookmark 
+ synced/laptop/main  <sha:0>  drop branch    
