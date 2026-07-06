@@ -26,20 +26,32 @@ def _run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> str:
 def init_git_repo(path: Path) -> Path:
     path.mkdir(parents=True, exist_ok=True)
     _run(["git", "init", "-q", "-b", "main"], cwd=path)
+    # Throwaway fixture repo: don't inherit the host's commit.gpgsign, or this
+    # would fail on any machine (or CI runner) without a usable gpg agent.
+    _run(["git", "config", "commit.gpgsign", "false"], cwd=path)
     (path / "README.md").write_text("hello\n")
     _run(["git", "add", "README.md"], cwd=path)
     _run(["git", "commit", "-q", "-m", "initial commit"], cwd=path)
     return path
 
 
+# Passed as --config flags (not `jj config set`) so fixture repos never touch
+# ~/.config/jj — that path doesn't exist / isn't writable on every machine (or
+# CI runner) this suite runs on.
+JJ_IDENTITY_ARGS = [
+    "--config",
+    "user.name=Test",
+    "--config",
+    "user.email=test@example.com",
+]
+
+
 def init_jj_repo(path: Path) -> Path:
     path.mkdir(parents=True, exist_ok=True)
     _run(["jj", "git", "init", "--colocate"], cwd=path)
-    _run(["jj", "config", "set", "--repo", "user.name", "Test"], cwd=path)
-    _run(["jj", "config", "set", "--repo", "user.email", "test@example.com"], cwd=path)
     (path / "README.md").write_text("hello\n")
-    _run(["jj", "bookmark", "create", "main", "-r", "@"], cwd=path)
-    _run(["jj", "commit", "-q", "-m", "initial commit"], cwd=path)
+    _run(["jj", *JJ_IDENTITY_ARGS, "bookmark", "create", "main", "-r", "@"], cwd=path)
+    _run(["jj", *JJ_IDENTITY_ARGS, "commit", "-m", "initial commit"], cwd=path)
     return path
 
 
