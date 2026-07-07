@@ -48,3 +48,50 @@ this project's `/grill-with-docs` session) is complete.
   use the `unit`, `integration`, `approval` pytest markers instead
   (`pytest -m unit` for the fast inner loop).
 - jj-backend tests are skipped (not failed) when `jj` isn't on `PATH`.
+
+## Code quality conventions
+
+- **Type signatures**: every function, full strict signatures. Check with
+  `uv run pyright` (strict mode, covers both `src/` and `tests/` — see
+  `docs/adr/0003`). Zero errors is the bar; fix findings, don't suppress them.
+  `pyright` is installed as `pyright[nodejs]` (bundled Node binary via a normal
+  wheel), not plain `pyright` — plain `pyright` depends on `nodeenv` fetching
+  Node live, which can hit SSL/network failures in sandboxed environments.
+- **Docstrings**: Google style (Args/Returns/Raises/Example) on every function.
+  Add `Invariants:`/`Preconditions:`/`Postconditions:` sections wherever a
+  function genuinely has one — not boilerplate on every function, but mandatory
+  when true. A docstring should answer "what can I rely on before calling this,
+  and what can I rely on after," not just restate the signature.
+- **Doctests**: only on pure, deterministic functions (no subprocess/
+  filesystem/network side effects) — faking that setup inline for a function
+  that needs it would be noise, not documentation. Wired in via
+  `--doctest-modules` in `addopts`; bare `uv run pytest` runs them automatically
+  alongside the rest of the suite.
+- **Runtime contract checks**: `raise ValueError` (or another real exception)
+  for preconditions — a caller can violate them, so they must never silently
+  vanish under `python -O`. Plain `assert` for postconditions — internal
+  self-checks ("did this implementation uphold its own contract"), and jjsync
+  has no reason to ever run under `-O`.
+- **Property tests** (`hypothesis`): only for pure functions with a real,
+  statable invariant (round-trip, idempotence, partition/exhaustiveness) —
+  augmenting example tests, never replacing them, and never mocking
+  subprocess-backed behavior (same rule as `docs/adr/0002`, extended to
+  property tests). If you add a new pure function with a real invariant,
+  consider whether it deserves one — but don't fuzz for its own sake.
+- **pydantic vs plain dataclass** (see `docs/adr/0004`): pydantic `BaseModel`
+  for anything parsed from untrusted external input (config files, and any
+  future CLI-argument-derived model beyond what Click itself validates) —
+  plain frozen `dataclass` for internal domain models always constructed by
+  trusted, already-type-checked internal code. Don't reach for pydantic by
+  default; reach for it at the boundary where external data enters.
+- **Contract-coverage audits**: after adding or changing a documented
+  Invariant/Precondition/Postcondition, check whether a test actually
+  exercises it — not just that the function is called somewhere, but that
+  violating the contract would fail a test. A documented contract with no
+  test behind it is a gap, found this way twice already in this project's
+  history (see the "contract-coverage audit" commit for what that looked
+  like in practice).
+- **Coverage**: `uv run pytest --cov=jjsync --cov-report=term-missing` for
+  visibility. No enforced `--cov-fail-under` gate — the xfail-stub-backlog
+  development style means coverage rises naturally as stubs get implemented,
+  and a threshold picked before that settles would be arbitrary.
