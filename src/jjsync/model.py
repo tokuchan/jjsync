@@ -10,3 +10,4 @@ class RefTip:
     sender_id: str | None
     target: str
     remote: str | None = None
+    relationship: Literal["same", "ahead", "behind", "diverged"] | None = None

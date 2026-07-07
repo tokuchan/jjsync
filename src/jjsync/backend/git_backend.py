@@ -1,3 +1,4 @@
+import dataclasses
 import re
 import subprocess
 from pathlib import Path
@@ -88,3 +89,18 @@ def classify_relationship(
     if local_is_ancestor and not other_is_ancestor:
         return "behind"
     return "diverged"
+
+
+def scan_tips(repo_path: Path, target: str) -> list[RefTip]:
+    tips = list_ref_tips(repo_path, target)
+    remote_tips = list_remote_target_tips(repo_path, target)
+    local_tip = next((t for t in tips if t.source == "local"), None)
+    if local_tip is None:
+        return tips + remote_tips
+    classified = [
+        dataclasses.replace(
+            tip, relationship=classify_relationship(repo_path, local_tip.commit_id, tip.commit_id)
+        )
+        for tip in remote_tips
+    ]
+    return tips + classified
