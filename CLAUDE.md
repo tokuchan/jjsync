@@ -95,3 +95,18 @@ this project's `/grill-with-docs` session) is complete.
   visibility. No enforced `--cov-fail-under` gate — the xfail-stub-backlog
   development style means coverage rises naturally as stubs get implemented,
   and a threshold picked before that settles would be arbitrary.
+- **Lint/format**: `ruff` (not flake8+isort+black — see `docs/adr/0005`).
+  `uv run ruff check --fix .` then `uv run ruff format .` before committing if
+  you didn't let the commit gate do it for you. Rules: E/W (pycodestyle), F
+  (pyflakes), I (isort), B (bugbear), UP (pyupgrade). Line length 110.
+
+## Commit gate
+
+`.pre-commit-config.yaml` defines a local (`language: system`, `uv run`-based)
+pre-commit gate: `ruff check --fix`, `ruff format`, `pyright`, then the full
+`pytest` suite — see `docs/adr/0005`. Each clone needs to run
+`uv run pre-commit install` once (`.git/hooks/pre-commit` isn't committed,
+same as any git hook). If the gate blocks a commit, fix the actual finding —
+don't reach for `git commit --no-verify` to route around it; that defeats the
+reason this gate exists. To run it manually without committing:
+`uv run pre-commit run --all-files`.
