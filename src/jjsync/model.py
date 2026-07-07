@@ -6,6 +6,7 @@ from typing import Literal
 class RefTip:
     name: str
     commit_id: str
-    source: Literal["local", "drop"]
+    source: Literal["local", "drop", "remote-target"]
     sender_id: str | None
     target: str
+    remote: str | None = None

@@ -74,6 +74,10 @@ def add_remote(repo_path: Path, name: str, remote_path: Path) -> None:
     _run(["git", "remote", "add", name, str(remote_path)], cwd=repo_path)
 
 
+def fetch(repo_path: Path, remote_name: str) -> None:
+    _run(["git", "fetch", "-q", remote_name], cwd=repo_path)
+
+
 def make_drop_branch(repo_path: Path, sender_id: str, encoded_target: str, ref: str = "HEAD") -> None:
     branch = f"refs/heads/synced/{sender_id}/{encoded_target}"
     _run(["git", "update-ref", branch, ref], cwd=repo_path)

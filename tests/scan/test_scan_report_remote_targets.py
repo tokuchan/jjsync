@@ -1,12 +1,18 @@
 import pytest
 
+from jjsync.backend.git_backend import list_remote_target_tips
+from support.repo_builders import add_remote, fetch, init_git_repo
+
 
 @pytest.mark.integration
-@pytest.mark.xfail(
-    reason="scan: remote-tracking ref discovery + classify_relationship not wired into "
-    "the scan command/report yet (design.md §17.1's 'Remote targets' section)",
-    strict=False,
-)
-def test_scan_command_shows_remote_target_status():
-    """jjsync scan lists each configured remote's target tip with same/ahead/behind/diverged."""
-    raise NotImplementedError
+def test_lists_remote_tracking_target_tip(git_repo, tmp_path):
+    remote_repo = init_git_repo(tmp_path / "remote")
+    add_remote(git_repo, "origin", remote_repo)
+    fetch(git_repo, "origin")
+
+    tips = list_remote_target_tips(git_repo, target="main")
+
+    assert len(tips) == 1
+    assert tips[0].remote == "origin"
+    assert tips[0].source == "remote-target"
+    assert tips[0].target == "main"

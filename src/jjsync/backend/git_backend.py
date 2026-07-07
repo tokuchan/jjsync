@@ -7,6 +7,7 @@ from jjsync.model import RefTip
 from jjsync.refs import decode_target, encode_target
 
 _DROP_BRANCH_RE = re.compile(r"^refs/heads/synced/(?P<sender_id>[^/]+)/(?P<encoded_target>.+)$")
+_REMOTE_TARGET_RE = re.compile(r"^refs/remotes/(?P<remote>[^/]+)/(?P<target>.+)$")
 
 
 def list_ref_tips(repo_path: Path, target: str) -> list[RefTip]:
@@ -35,6 +36,32 @@ def list_ref_tips(repo_path: Path, target: str) -> list[RefTip]:
                     source="drop",
                     sender_id=match.group("sender_id"),
                     target=decode_target(match.group("encoded_target")),
+                )
+            )
+    return tips
+
+
+def list_remote_target_tips(repo_path: Path, target: str) -> list[RefTip]:
+    result = subprocess.run(
+        ["git", "for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes/"],
+        cwd=repo_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    tips = []
+    for line in result.stdout.splitlines():
+        refname, commit_id = line.split(" ", 1)
+        match = _REMOTE_TARGET_RE.match(refname)
+        if match and match.group("target") == target:
+            tips.append(
+                RefTip(
+                    name=refname,
+                    commit_id=commit_id,
+                    source="remote-target",
+                    sender_id=None,
+                    target=target,
+                    remote=match.group("remote"),
                 )
             )
     return tips
