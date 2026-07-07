@@ -55,6 +55,14 @@ def init_jj_repo(path: Path) -> Path:
     return path
 
 
+def jj_new_commit(repo_path: Path, parent_rev: str, filename: str, content: str, message: str) -> str:
+    _run(["jj", *JJ_IDENTITY_ARGS, "new", parent_rev, "-m", message], cwd=repo_path)
+    (repo_path / filename).write_text(content)
+    return _run(
+        ["jj", *JJ_IDENTITY_ARGS, "log", "--no-graph", "-r", "@", "-T", "commit_id"], cwd=repo_path
+    ).strip()
+
+
 def checkout_new_branch(repo_path: Path, branch: str) -> None:
     _run(["git", "checkout", "-q", "-b", branch], cwd=repo_path)
 

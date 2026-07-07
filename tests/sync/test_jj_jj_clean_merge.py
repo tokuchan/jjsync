@@ -1,11 +1,19 @@
 import pytest
 
+from jjsync.backend.jj_backend import integrate
 from support.markers import requires_jj
+from support.repo_builders import jj_new_commit
 
 
 @pytest.mark.integration
 @requires_jj
-@pytest.mark.xfail(reason="sync: jj-jj clean merge not implemented yet (design.md §19.2)", strict=False)
-def test_jj_jj_clean_merge():
-    """Two jj nodes with non-conflicting heads converge to one clean integration revision."""
-    raise NotImplementedError
+def test_jj_integrate_merges_non_conflicting_revisions_cleanly(jj_repo):
+    # jj_repo's "main" bookmark already has one commit (the repo's initial
+    # commit). Diverge from it, then merge both lines back together.
+    other_commit = jj_new_commit(jj_repo, "main-", "other.txt", "from other\n", "other change")
+
+    commit_id, conflicted = integrate(jj_repo, target="main", candidate_revisions=["main", other_commit])
+
+    assert conflicted is False
+    assert (jj_repo / "other.txt").exists()
+    assert commit_id != ""
