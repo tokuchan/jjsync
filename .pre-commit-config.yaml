@@ -1,0 +1,32 @@
+# Local hooks calling `uv run` directly (language: system) rather than the
+# upstream ruff-pre-commit/etc. repos, so this reuses the exact tool
+# versions pinned in uv.lock instead of pre-commit managing its own
+# separate per-hook virtualenvs.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check --fix
+        entry: uv run ruff check --fix --force-exclude
+        language: system
+        types: [python]
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types: [python]
+
+      - id: pyright
+        name: pyright
+        entry: uv run pyright
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: pytest
+        name: pytest
+        entry: uv run pytest -q
+        language: system
+        types: [python]
+        pass_filenames: false
