@@ -1,3 +1,11 @@
+"""jj-native mutation: integrate and publish via jj, not git (design.md §7.1).
+
+design.md §15.2: "In JjBackend, do not run git merge, git commit, git push
+for mutation. Use jj new, jj bookmark set, jj git push." `integrate` and
+`fast_forward` follow that. `publish_conflicted` is the one deliberate
+exception — see its docstring for why.
+"""
+
 import subprocess
 from pathlib import Path
 
@@ -5,6 +13,11 @@ from jjsync.refs import encode_target
 
 
 def _jj(repo_path: Path, args: list[str]) -> str:
+    """Run a jj subcommand in `repo_path`, returning stdout.
+
+    Raises:
+        RuntimeError: If the command exits non-zero.
+    """
     result = subprocess.run(["jj", *args], cwd=repo_path, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"jj {' '.join(args)} failed: {result.stderr}")
@@ -12,6 +25,30 @@ def _jj(repo_path: Path, args: list[str]) -> str:
 
 
 def integrate(repo_path: Path, target: str, candidate_revisions: list[str]) -> tuple[str, bool]:
+    """Merge candidate revisions via ``jj new`` and move the target bookmark.
+
+    Args:
+        repo_path: The repository's working directory.
+        target: The bookmark to move to the resulting commit.
+        candidate_revisions: The revisions to merge (bookmark names, commit
+            ids, or git ref paths — jj resolves all three).
+
+    Returns:
+        A ``(commit_id, conflicted)`` pair: the resulting commit, and
+        whether jj represents it as conflicted (design.md §4.2 — a
+        conflicted commit is still a real, valid commit, not a failure).
+
+    Preconditions:
+        Every revision in `candidate_revisions` must already be resolvable
+        in `repo_path`, and `candidate_revisions` should include the
+        current target tip if local progress must not be silently dropped
+        (this function does not add it implicitly — unlike
+        `jjsync.backend.git_backend.integrate`, which checks out `target`
+        first, this one only merges exactly what it's given).
+
+    Postconditions:
+        On return, `target` bookmark points at the returned commit id.
+    """
     _jj(repo_path, ["new", *candidate_revisions, "-m", f"integrate {target}"])
     commit_id = _jj(repo_path, ["log", "--no-graph", "-r", "@", "-T", "commit_id"]).strip()
     conflicted = (
@@ -23,23 +60,55 @@ def integrate(repo_path: Path, target: str, candidate_revisions: list[str]) -> t
 
 
 def fast_forward(repo_path: Path, target: str, commit: str) -> None:
+    """Move `target` bookmark directly to `commit`, without creating a merge commit.
+
+    Args:
+        repo_path: The repository's working directory.
+        target: The bookmark to move.
+        commit: The commit to move it to.
+
+    Preconditions:
+        `commit` must already be resolvable in `repo_path`.
+
+    Postconditions:
+        On return, `target` bookmark points at `commit`.
+    """
     _jj(repo_path, ["bookmark", "set", target, "-r", commit])
 
 
 def publish_conflicted(repo_path: Path, remote: str, node_id: str, target: str, commit: str) -> str:
-    # design.md §9.3/§14.2: conflicted jj commits go in a distinct
-    # jj-conflicts/ namespace, never refs/heads/synced/...
-    #
-    # The local bookmark is still created through jj (§7.1: local mutation
-    # goes through jj). The push itself uses plain `git push`, not `jj git
-    # push`: jj 0.40 hard-refuses to push any commit with unresolved
-    # conflicts ("Won't push commit ... since it has conflicts") with no
-    # override flag, which would make this feature unimplementable via jj's
-    # own push path. A conflicted jj revision is still a real, valid git
-    # commit object underneath (design.md §4.2), so pushing it at the git
-    # transport level is safe — the conflict-capability gate that matters is
-    # which *nodes* receive this ref, enforced by publish planning
-    # (design.md §14.2), not the push mechanism itself.
+    """Publish a conflicted jj integration to a conflict-capable peer.
+
+    Creates a local jj bookmark under the ``jj-conflicts/`` namespace
+    (design.md §9.3) and pushes it — deliberately via plain ``git push``,
+    not ``jj git push``: jj 0.40 hard-refuses to push any commit with
+    unresolved conflicts ("Won't push commit ... since it has conflicts"),
+    with no override flag, which would make this design.md §14.2 feature
+    unimplementable via jj's own push path. A conflicted jj revision is
+    still a real, valid git commit object underneath (design.md §4.2), so
+    pushing it at the git transport level is safe — the actual safety gate
+    is which *nodes* get told about this ref at all, enforced by
+    `jjsync.publish.build_publish_plan`, not the push mechanism itself.
+
+    Args:
+        repo_path: The repository's working directory.
+        remote: The (conflict-capable) remote to push to.
+        node_id: This node's id, used in the bookmark/ref name.
+        target: The sync target name.
+        commit: The conflicted commit to publish.
+
+    Returns:
+        The bookmark name created, e.g. ``"jj-conflicts/asgard/main"``.
+
+    Preconditions:
+        `commit` must already exist in `repo_path`; the caller is
+        responsible for having already established that `remote` is
+        conflict-capable (this function does not check).
+
+    Postconditions:
+        On return, `remote`'s ``refs/heads/jj-conflicts/<node_id>/<encoded target>``
+        points at `commit`.
+    """
     bookmark_name = f"jj-conflicts/{node_id}/{encode_target(target)}"
     conflict_ref = f"refs/heads/{bookmark_name}"
     _jj(repo_path, ["bookmark", "create", bookmark_name, "-r", commit])
