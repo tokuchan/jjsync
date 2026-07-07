@@ -63,6 +63,19 @@ def jj_new_commit(repo_path: Path, parent_rev: str, filename: str, content: str,
     ).strip()
 
 
+def jj_commit_id(repo_path: Path, revset: str) -> str:
+    return _run(
+        ["jj", *JJ_IDENTITY_ARGS, "log", "--no-graph", "-r", revset, "-T", "commit_id"], cwd=repo_path
+    ).strip()
+
+
+def jj_advance_bookmark(repo_path: Path, bookmark: str, filename: str, content: str, message: str) -> str:
+    _run(["jj", *JJ_IDENTITY_ARGS, "new", bookmark, "-m", message], cwd=repo_path)
+    (repo_path / filename).write_text(content)
+    _run(["jj", *JJ_IDENTITY_ARGS, "bookmark", "set", bookmark, "-r", "@"], cwd=repo_path)
+    return jj_commit_id(repo_path, bookmark)
+
+
 def checkout_new_branch(repo_path: Path, branch: str) -> None:
     _run(["git", "checkout", "-q", "-b", branch], cwd=repo_path)
 
