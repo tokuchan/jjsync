@@ -40,14 +40,25 @@ def integrate(repo_path: Path, target: str, candidate_revisions: list[str]) -> t
 
     Preconditions:
         Every revision in `candidate_revisions` must already be resolvable
-        in `repo_path`, and `candidate_revisions` should include the
-        current target tip if local progress must not be silently dropped
-        (this function does not add it implicitly — unlike
+        in `repo_path`. This function does not implicitly include the
+        current `target` tip as a merge parent — unlike
         `jjsync.backend.git_backend.integrate`, which checks out `target`
-        first, this one only merges exactly what it's given).
+        first, this one only merges exactly what it's given. If the merge
+        result wouldn't descend from the current `target` position, jj's
+        own bookmark-safety check refuses the move (see Raises) rather
+        than silently discarding local progress — so callers who want
+        local progress preserved must pass the current target tip as one
+        of `candidate_revisions` themselves; this function will not do it
+        for them, but it also won't quietly lose it.
 
     Postconditions:
         On return, `target` bookmark points at the returned commit id.
+
+    Raises:
+        RuntimeError: If any underlying jj command fails, including the
+            final bookmark move when the merge result doesn't descend from
+            `target`'s current position ("Refusing to move bookmark
+            backwards or sideways").
     """
     _jj(repo_path, ["new", *candidate_revisions, "-m", f"integrate {target}"])
     commit_id = _jj(repo_path, ["log", "--no-graph", "-r", "@", "-T", "commit_id"]).strip()

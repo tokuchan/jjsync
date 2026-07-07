@@ -1,4 +1,6 @@
+import subprocess
 from pathlib import Path
+
 import pytest
 
 from jjsync.backend.git_backend import integrate
@@ -18,3 +20,8 @@ def test_git_git_clean_merge(git_repo: Path):
     assert (git_repo / "other.txt").exists()
     assert (git_repo / "main-only.txt").exists()
     assert merged_commit != ""
+    # postcondition: `target` branch itself now points at the returned commit
+    main_tip = subprocess.run(
+        ["git", "rev-parse", "main"], cwd=git_repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert main_tip == merged_commit

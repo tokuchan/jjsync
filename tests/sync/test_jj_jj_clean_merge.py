@@ -3,7 +3,7 @@ import pytest
 
 from jjsync.backend.jj_backend import integrate
 from support.markers import requires_jj
-from support.repo_builders import jj_new_commit
+from support.repo_builders import jj_commit_id, jj_new_commit
 
 
 @pytest.mark.integration
@@ -18,3 +18,5 @@ def test_jj_integrate_merges_non_conflicting_revisions_cleanly(jj_repo: Path):
     assert conflicted is False
     assert (jj_repo / "other.txt").exists()
     assert commit_id != ""
+    # postcondition: `target` bookmark itself now points at the returned commit
+    assert jj_commit_id(jj_repo, "main") == commit_id
