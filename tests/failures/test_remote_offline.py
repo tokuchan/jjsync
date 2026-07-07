@@ -1,8 +1,13 @@
 import pytest
 
+from jjsync.backend.git_backend import FetchFailed, fetch
+from support.repo_builders import add_remote
+
 
 @pytest.mark.integration
-@pytest.mark.xfail(reason="failure: offline remote handling not implemented yet (design.md §19.3)", strict=False)
-def test_fetch_reports_offline_remote_without_crashing():
-    """A remote pointed at a deleted/nonexistent local path fails fetch cleanly, not a stack trace."""
-    raise NotImplementedError
+def test_fetch_reports_offline_remote_without_crashing(git_repo, tmp_path):
+    dead_remote = tmp_path / "does-not-exist"
+    add_remote(git_repo, "origin", dead_remote)
+
+    with pytest.raises(FetchFailed, match="origin"):
+        fetch(git_repo, "origin")

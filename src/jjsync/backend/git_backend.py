@@ -15,6 +15,18 @@ class GitMergeConflict(Exception):
     pass
 
 
+class FetchFailed(Exception):
+    pass
+
+
+def fetch(repo_path: Path, remote: str) -> None:
+    result = subprocess.run(
+        ["git", "fetch", "-q", remote], cwd=repo_path, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise FetchFailed(f"fetch from {remote!r} failed: {result.stderr.strip()}")
+
+
 @dataclasses.dataclass(frozen=True)
 class PublishResult:
     drop_ref: str
