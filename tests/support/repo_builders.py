@@ -55,6 +55,21 @@ def init_jj_repo(path: Path) -> Path:
     return path
 
 
+def checkout_new_branch(repo_path: Path, branch: str) -> None:
+    _run(["git", "checkout", "-q", "-b", branch], cwd=repo_path)
+
+
+def checkout(repo_path: Path, branch: str) -> None:
+    _run(["git", "checkout", "-q", branch], cwd=repo_path)
+
+
+def commit_file(repo_path: Path, filename: str, content: str, message: str) -> str:
+    (repo_path / filename).write_text(content)
+    _run(["git", "add", filename], cwd=repo_path)
+    _run(["git", "commit", "-q", "-m", message], cwd=repo_path)
+    return _run(["git", "rev-parse", "HEAD"], cwd=repo_path).strip()
+
+
 def add_remote(repo_path: Path, name: str, remote_path: Path) -> None:
     _run(["git", "remote", "add", name, str(remote_path)], cwd=repo_path)
 

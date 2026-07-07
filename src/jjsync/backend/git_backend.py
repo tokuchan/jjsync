@@ -1,6 +1,7 @@
 import re
 import subprocess
 from pathlib import Path
+from typing import Literal
 
 from jjsync.model import RefTip
 from jjsync.refs import decode_target, encode_target
@@ -37,3 +38,26 @@ def list_ref_tips(repo_path: Path, target: str) -> list[RefTip]:
                 )
             )
     return tips
+
+
+def _is_ancestor(repo_path: Path, ancestor: str, descendant: str) -> bool:
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", ancestor, descendant],
+        cwd=repo_path,
+        capture_output=True,
+    )
+    return result.returncode == 0
+
+
+def classify_relationship(
+    repo_path: Path, local_commit: str, other_commit: str
+) -> Literal["same", "ahead", "behind", "diverged"]:
+    if local_commit == other_commit:
+        return "same"
+    local_is_ancestor = _is_ancestor(repo_path, local_commit, other_commit)
+    other_is_ancestor = _is_ancestor(repo_path, other_commit, local_commit)
+    if other_is_ancestor and not local_is_ancestor:
+        return "ahead"
+    if local_is_ancestor and not other_is_ancestor:
+        return "behind"
+    return "diverged"
