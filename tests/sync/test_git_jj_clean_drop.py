@@ -1,11 +1,23 @@
 import pytest
 
+from jjsync.backend.jj_backend import integrate
 from support.markers import requires_jj
+from support.repo_builders import add_remote, commit_file, fetch, init_git_repo, make_drop_branch
 
 
 @pytest.mark.integration
 @requires_jj
-@pytest.mark.xfail(reason="sync: git-jj clean drop integration not implemented yet (design.md §19.2)", strict=False)
-def test_git_jj_clean_drop_integration():
-    """A Git node's drop branch is picked up and integrated cleanly by a jj node."""
-    raise NotImplementedError
+def test_git_jj_clean_drop_integration(jj_repo, tmp_path):
+    peer_repo = init_git_repo(tmp_path / "peer")
+    peer_commit = commit_file(peer_repo, "from-peer.txt", "hi\n", "peer commit")
+    make_drop_branch(peer_repo, sender_id="laptop", encoded_target="main", ref=peer_commit)
+    add_remote(jj_repo, "peer", peer_repo)
+    fetch(jj_repo, "peer")
+
+    commit_id, conflicted = integrate(
+        jj_repo, target="main", candidate_revisions=["main", "refs/remotes/peer/synced/laptop/main"]
+    )
+
+    assert conflicted is False
+    assert (jj_repo / "from-peer.txt").exists()
+    assert commit_id != ""
