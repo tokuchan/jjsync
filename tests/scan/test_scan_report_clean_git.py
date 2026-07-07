@@ -1,10 +1,9 @@
 import pytest
 from approvaltests import Options, verify
 from approvaltests.scrubbers.scrubbers import create_regex_scrubber
+from click.testing import CliRunner
 
-from jjsync.backend.git_backend import list_ref_tips
-from jjsync.report import render_scan_report
-from support.console import make_capturing_console
+from jjsync.cli import cli
 from support.repo_builders import make_drop_branch
 
 _SCRUB_HASHES = Options().with_scrubber(
@@ -14,11 +13,12 @@ _SCRUB_HASHES = Options().with_scrubber(
 
 @pytest.mark.approval
 @pytest.mark.integration
-def test_scan_report_lists_local_and_drop_branch_tips(git_repo):
+def test_scan_command_prints_local_and_drop_branch_tips(git_repo, monkeypatch):
     make_drop_branch(git_repo, sender_id="laptop", encoded_target="main")
-    tips = list_ref_tips(git_repo, target="main")
+    monkeypatch.chdir(git_repo)
+    monkeypatch.setenv("COLUMNS", "100")
 
-    console, buffer = make_capturing_console()
-    render_scan_report(console, target="main", node_id="asgard", backend="git", tips=tips)
+    result = CliRunner().invoke(cli, ["scan", "main", "--node-id", "asgard"])
 
-    verify(buffer.getvalue(), options=_SCRUB_HASHES)
+    assert result.exit_code == 0
+    verify(result.output, options=_SCRUB_HASHES)
