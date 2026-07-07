@@ -15,7 +15,10 @@ class NodeInfo:
 
 
 def parse_node_registry(toml_text: str) -> dict[str, NodeInfo]:
-    data = tomllib.loads(toml_text)
+    try:
+        data = tomllib.loads(toml_text)
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError(f"invalid .jjsync.toml: {e}") from e
     nodes = data.get("nodes", {})
     for node_id in nodes:
         if not _NODE_ID_RE.match(node_id):
