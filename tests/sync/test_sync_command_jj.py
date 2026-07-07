@@ -1,3 +1,4 @@
+from pathlib import Path
 import subprocess
 
 import pytest
@@ -18,7 +19,7 @@ from support.repo_builders import (
 
 @pytest.mark.integration
 @requires_jj
-def test_sync_command_jj_clean_merge(jj_repo, tmp_path, monkeypatch):
+def test_sync_command_jj_clean_merge(jj_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     peer_repo = init_jj_repo(tmp_path / "peer")
     peer_commit = jj_new_commit(peer_repo, "main", "from-peer.txt", "hi\n", "peer change")
     make_drop_branch(peer_repo, sender_id="laptop", encoded_target="main", ref=peer_commit)
@@ -37,7 +38,7 @@ def test_sync_command_jj_clean_merge(jj_repo, tmp_path, monkeypatch):
 
 @pytest.mark.integration
 @requires_jj
-def test_sync_command_jj_conflict_blocks_git_peer(jj_repo, tmp_path, monkeypatch):
+def test_sync_command_jj_conflict_blocks_git_peer(jj_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     # Plain Git peer: NOT conflict-capable. It publishes a drop branch that
     # conflicts with a local change, so the sync must integrate locally but
     # refuse to publish anything back — the peer must never see the conflict.

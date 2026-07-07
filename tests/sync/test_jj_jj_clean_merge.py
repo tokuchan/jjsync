@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 
 from jjsync.backend.jj_backend import integrate
@@ -7,7 +8,7 @@ from support.repo_builders import jj_new_commit
 
 @pytest.mark.integration
 @requires_jj
-def test_jj_integrate_merges_non_conflicting_revisions_cleanly(jj_repo):
+def test_jj_integrate_merges_non_conflicting_revisions_cleanly(jj_repo: Path):
     # jj_repo's "main" bookmark already has one commit (the repo's initial
     # commit). Diverge from it, then merge both lines back together.
     other_commit = jj_new_commit(jj_repo, "main-", "other.txt", "from other\n", "other change")

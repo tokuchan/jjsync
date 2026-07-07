@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 from approvaltests import Options, verify
 from approvaltests.scrubbers.scrubbers import create_regex_scrubber
@@ -15,7 +16,7 @@ _SCRUB_HASHES = Options().with_scrubber(
 @pytest.mark.approval
 @pytest.mark.integration
 @requires_jj
-def test_scan_command_prints_local_and_drop_branch_tips(jj_repo, monkeypatch):
+def test_scan_command_prints_local_and_drop_branch_tips(jj_repo: Path, monkeypatch: pytest.MonkeyPatch):
     # A colocated jj repo exports its bookmarks as real Git refs, so the same
     # `scan` command applies unchanged here.
     make_drop_branch(jj_repo, sender_id="laptop", encoded_target="main")

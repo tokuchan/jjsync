@@ -1,3 +1,5 @@
+"""Real git/jj repo builders for integration tests — see ADR 0002."""
+
 import os
 import subprocess
 from pathlib import Path
@@ -16,6 +18,7 @@ FROZEN_GIT_ENV = {
 
 
 def _run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> str:
+    """Run `cmd` in `cwd` with `FROZEN_GIT_ENV` merged in; return stdout."""
     full_env = {**os.environ, **FROZEN_GIT_ENV, **(env or {})}
     result = subprocess.run(
         cmd, cwd=cwd, env=full_env, check=True, capture_output=True, text=True
@@ -24,6 +27,7 @@ def _run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> str:
 
 
 def init_git_repo(path: Path) -> Path:
+    """Create a plain git repo at `path` with one commit (README.md)."""
     path.mkdir(parents=True, exist_ok=True)
     _run(["git", "init", "-q", "-b", "main"], cwd=path)
     # Throwaway fixture repo: don't inherit the host's commit.gpgsign, or this
@@ -47,6 +51,7 @@ JJ_IDENTITY_ARGS = [
 
 
 def init_jj_repo(path: Path) -> Path:
+    """Create a colocated jj repo at `path`, "main" bookmark, one commit (README.md)."""
     path.mkdir(parents=True, exist_ok=True)
     _run(["jj", "git", "init", "--colocate"], cwd=path)
     (path / "README.md").write_text("hello\n")
@@ -56,6 +61,7 @@ def init_jj_repo(path: Path) -> Path:
 
 
 def jj_new_commit(repo_path: Path, parent_rev: str, filename: str, content: str, message: str) -> str:
+    """Create a new jj commit as a child of `parent_rev`; return its commit id."""
     _run(["jj", *JJ_IDENTITY_ARGS, "new", parent_rev, "-m", message], cwd=repo_path)
     (repo_path / filename).write_text(content)
     return _run(
@@ -64,12 +70,14 @@ def jj_new_commit(repo_path: Path, parent_rev: str, filename: str, content: str,
 
 
 def jj_commit_id(repo_path: Path, revset: str) -> str:
+    """Resolve a jj revset expression to its commit id."""
     return _run(
         ["jj", *JJ_IDENTITY_ARGS, "log", "--no-graph", "-r", revset, "-T", "commit_id"], cwd=repo_path
     ).strip()
 
 
 def jj_advance_bookmark(repo_path: Path, bookmark: str, filename: str, content: str, message: str) -> str:
+    """Move `bookmark` to a new child commit with the given file content; return its commit id."""
     _run(["jj", *JJ_IDENTITY_ARGS, "new", bookmark, "-m", message], cwd=repo_path)
     (repo_path / filename).write_text(content)
     _run(["jj", *JJ_IDENTITY_ARGS, "bookmark", "set", bookmark, "-r", "@"], cwd=repo_path)
@@ -77,14 +85,17 @@ def jj_advance_bookmark(repo_path: Path, bookmark: str, filename: str, content: 
 
 
 def checkout_new_branch(repo_path: Path, branch: str) -> None:
+    """``git checkout -b branch``."""
     _run(["git", "checkout", "-q", "-b", branch], cwd=repo_path)
 
 
 def checkout(repo_path: Path, branch: str) -> None:
+    """``git checkout branch``."""
     _run(["git", "checkout", "-q", branch], cwd=repo_path)
 
 
 def commit_file(repo_path: Path, filename: str, content: str, message: str) -> str:
+    """Write `filename`, git add + commit it; return the new commit's sha."""
     (repo_path / filename).write_text(content)
     _run(["git", "add", filename], cwd=repo_path)
     _run(["git", "commit", "-q", "-m", message], cwd=repo_path)
@@ -92,13 +103,16 @@ def commit_file(repo_path: Path, filename: str, content: str, message: str) -> s
 
 
 def add_remote(repo_path: Path, name: str, remote_path: Path) -> None:
+    """``git remote add name remote_path``."""
     _run(["git", "remote", "add", name, str(remote_path)], cwd=repo_path)
 
 
 def fetch(repo_path: Path, remote_name: str) -> None:
+    """``git fetch remote_name``."""
     _run(["git", "fetch", "-q", remote_name], cwd=repo_path)
 
 
 def make_drop_branch(repo_path: Path, sender_id: str, encoded_target: str, ref: str = "HEAD") -> None:
+    """Create ``refs/heads/synced/<sender_id>/<encoded_target>`` pointing at `ref`."""
     branch = f"refs/heads/synced/{sender_id}/{encoded_target}"
     _run(["git", "update-ref", branch, ref], cwd=repo_path)

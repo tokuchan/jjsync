@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 from approvaltests import Options, verify
 from approvaltests.scrubbers.scrubbers import create_regex_scrubber
@@ -13,7 +14,7 @@ _SCRUB_HASHES = Options().with_scrubber(
 
 @pytest.mark.approval
 @pytest.mark.integration
-def test_scan_command_prints_local_and_drop_branch_tips(git_repo, monkeypatch):
+def test_scan_command_prints_local_and_drop_branch_tips(git_repo: Path, monkeypatch: pytest.MonkeyPatch):
     make_drop_branch(git_repo, sender_id="laptop", encoded_target="main")
     monkeypatch.chdir(git_repo)
     monkeypatch.setenv("COLUMNS", "100")

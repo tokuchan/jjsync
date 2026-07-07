@@ -1,3 +1,4 @@
+from pathlib import Path
 import subprocess
 
 import pytest
@@ -9,7 +10,7 @@ from support.repo_builders import add_remote, init_jj_repo, jj_advance_bookmark,
 
 @pytest.mark.integration
 @requires_jj
-def test_jj_jj_conflicted_merge_publishes_to_conflict_capable_node(jj_repo, tmp_path):
+def test_jj_jj_conflicted_merge_publishes_to_conflict_capable_node(jj_repo: Path, tmp_path: Path):
     peer_repo = init_jj_repo(tmp_path / "peer")
     add_remote(jj_repo, "peer", peer_repo)
 

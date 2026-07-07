@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 
 from jjsync.backend.git_backend import list_ref_tips, publish
@@ -8,7 +9,7 @@ from support.repo_builders import add_remote, init_git_repo, jj_new_commit
 
 @pytest.mark.integration
 @requires_jj
-def test_jj_git_clean_merge(jj_repo, tmp_path):
+def test_jj_git_clean_merge(jj_repo: Path, tmp_path: Path):
     # A clean jj integration is a perfectly ordinary git commit underneath,
     # so it publishes to a plain Git peer through the same drop-branch
     # publish() used for git-git sync (design.md §12.4).

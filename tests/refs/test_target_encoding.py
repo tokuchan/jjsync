@@ -12,6 +12,6 @@ from jjsync.refs import decode_target, encode_target
         ("release/2026-q3", "release%2F2026-q3"),
     ],
 )
-def test_target_round_trips_through_encoding(target, encoded):
+def test_target_round_trips_through_encoding(target: str, encoded: str):
     assert encode_target(target) == encoded
     assert decode_target(encoded) == target

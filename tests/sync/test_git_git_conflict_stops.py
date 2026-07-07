@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 
 from jjsync.backend.git_backend import GitMergeConflict, integrate
@@ -5,7 +6,7 @@ from support.repo_builders import checkout, checkout_new_branch, commit_file, ma
 
 
 @pytest.mark.integration
-def test_git_git_merge_conflict_stops_and_reports_failed_ref(git_repo):
+def test_git_git_merge_conflict_stops_and_reports_failed_ref(git_repo: Path):
     checkout_new_branch(git_repo, "temp")
     commit_file(git_repo, "shared.txt", "from drop sender\n", "commit on temp")
     make_drop_branch(git_repo, sender_id="laptop", encoded_target="main", ref="temp")

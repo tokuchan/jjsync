@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 
 from jjsync.backend.git_backend import integrate
@@ -5,7 +6,7 @@ from support.repo_builders import checkout, checkout_new_branch, commit_file, ma
 
 
 @pytest.mark.integration
-def test_git_git_clean_merge(git_repo):
+def test_git_git_clean_merge(git_repo: Path):
     checkout_new_branch(git_repo, "temp")
     commit_file(git_repo, "other.txt", "from drop sender\n", "commit on temp")
     make_drop_branch(git_repo, sender_id="laptop", encoded_target="main", ref="temp")

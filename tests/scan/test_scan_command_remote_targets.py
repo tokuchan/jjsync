@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 from approvaltests import Options, verify
 from approvaltests.scrubbers.scrubbers import create_regex_scrubber
@@ -13,7 +14,7 @@ _SCRUB_HASHES = Options().with_scrubber(
 
 @pytest.mark.approval
 @pytest.mark.integration
-def test_scan_command_shows_remote_target_status(git_repo, tmp_path, monkeypatch):
+def test_scan_command_shows_remote_target_status(git_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     remote_repo = init_git_repo(tmp_path / "remote")
     add_remote(git_repo, "origin", remote_repo)
     fetch(git_repo, "origin")

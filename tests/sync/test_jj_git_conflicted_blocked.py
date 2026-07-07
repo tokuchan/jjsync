@@ -1,3 +1,4 @@
+from pathlib import Path
 import subprocess
 
 import pytest
@@ -10,14 +11,14 @@ from support.repo_builders import add_remote, init_git_repo, jj_advance_bookmark
 
 @pytest.mark.integration
 @requires_jj
-def test_jj_git_conflicted_integration_is_blocked(jj_repo, tmp_path):
+def test_jj_git_conflicted_integration_is_blocked(jj_repo: Path, tmp_path: Path):
     peer_repo = init_git_repo(tmp_path / "peer")
     add_remote(jj_repo, "peer", peer_repo)
 
     base = jj_commit_id(jj_repo, "main")
     jj_advance_bookmark(jj_repo, "main", "README.md", "main version\n", "main change")
     other_commit = jj_new_commit(jj_repo, base, "README.md", "other version\n", "other change")
-    commit_id, conflicted = integrate(jj_repo, target="main", candidate_revisions=["main", other_commit])
+    _commit_id, conflicted = integrate(jj_repo, target="main", candidate_revisions=["main", other_commit])
     assert conflicted is True
 
     peer_dest = PublishDestination(remote="peer", node_id="peer", node_kind="git")

@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 
 from jjsync.backend.git_backend import list_ref_tips, publish
@@ -5,7 +6,7 @@ from support.repo_builders import add_remote, commit_file, init_git_repo
 
 
 @pytest.mark.integration
-def test_direct_push_rejection_is_not_fatal_if_drop_push_succeeded(git_repo, tmp_path):
+def test_direct_push_rejection_is_not_fatal_if_drop_push_succeeded(git_repo: Path, tmp_path: Path):
     # A non-bare remote with "main" checked out rejects a direct push to it
     # (git's receive.denyCurrentBranch=refuse default) — the drop branch push
     # is unaffected since it's a different ref.
