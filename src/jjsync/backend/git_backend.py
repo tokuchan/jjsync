@@ -11,6 +11,10 @@ _DROP_BRANCH_RE = re.compile(r"^refs/heads/synced/(?P<sender_id>[^/]+)/(?P<encod
 _REMOTE_TARGET_RE = re.compile(r"^refs/remotes/(?P<remote>[^/]+)/(?P<target>.+)$")
 
 
+class GitMergeConflict(Exception):
+    pass
+
+
 def list_ref_tips(repo_path: Path, target: str) -> list[RefTip]:
     result = subprocess.run(
         ["git", "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"],
@@ -89,6 +93,23 @@ def classify_relationship(
     if local_is_ancestor and not other_is_ancestor:
         return "behind"
     return "diverged"
+
+
+def integrate(repo_path: Path, target: str, candidate_refs: list[str]) -> str:
+    subprocess.run(["git", "checkout", "-q", target], cwd=repo_path, check=True)
+    result = subprocess.run(
+        ["git", "merge", "-q", "--no-edit", *candidate_refs],
+        cwd=repo_path,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        subprocess.run(["git", "merge", "--abort"], cwd=repo_path, capture_output=True)
+        raise GitMergeConflict(f"merge conflict integrating {candidate_refs} into {target}: {result.stdout}")
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo_path, capture_output=True, text=True, check=True
+    )
+    return head.stdout.strip()
 
 
 def scan_tips(repo_path: Path, target: str) -> list[RefTip]:
