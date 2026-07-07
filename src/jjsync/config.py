@@ -5,7 +5,8 @@ import tomllib
 from dataclasses import dataclass
 from typing import Literal
 
-_NODE_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+#: A valid node id (design.md §5.1): no slashes, matches this in full.
+NODE_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,7 @@ def parse_node_registry(toml_text: str) -> dict[str, NodeInfo]:
         raise ValueError(f"invalid .jjsync.toml: {e}") from e
     nodes = data.get("nodes", {})
     for node_id in nodes:
-        if not _NODE_ID_RE.match(node_id):
+        if not NODE_ID_PATTERN.match(node_id):
             raise ValueError(
                 f"invalid node id {node_id!r}: must match [A-Za-z0-9._-]+ (no slashes)"
             )
