@@ -104,7 +104,8 @@ def integrate(repo_path: Path, target: str, candidate_refs: list[str]) -> str:
         text=True,
     )
     if result.returncode != 0:
-        subprocess.run(["git", "merge", "--abort"], cwd=repo_path, capture_output=True)
+        # design.md §13.2: leave the repo in Git's own conflict state (do not
+        # `merge --abort`) so the user can resolve it with plain git.
         raise GitMergeConflict(f"merge conflict integrating {candidate_refs} into {target}: {result.stdout}")
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=repo_path, capture_output=True, text=True, check=True
