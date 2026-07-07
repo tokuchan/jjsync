@@ -1,0 +1,6 @@
+Target: main
+Node:   asgard
+Backend: git
+ refs/heads/main  <sha:0>  local bookmark 
+Remote targets:
+ main@origin  <sha:0>  same as local 

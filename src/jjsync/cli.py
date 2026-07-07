@@ -4,7 +4,7 @@ import click
 from rich.console import Console
 
 from jjsync.backend import detect_backend
-from jjsync.backend.git_backend import list_ref_tips
+from jjsync.backend.git_backend import scan_tips
 from jjsync.report import render_scan_report
 
 
@@ -19,7 +19,7 @@ def cli() -> None:
 def scan(target: str, node_id: str) -> None:
     repo_path = Path.cwd()
     backend = detect_backend(repo_path)
-    tips = list_ref_tips(repo_path, target)
+    tips = scan_tips(repo_path, target)
     console = Console()
     render_scan_report(console, target=target, node_id=node_id, backend=backend, tips=tips)
 
