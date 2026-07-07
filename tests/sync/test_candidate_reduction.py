@@ -1,8 +1,16 @@
 import pytest
 
+from jjsync.integrate import reduce_to_heads
+
 
 @pytest.mark.unit
-@pytest.mark.xfail(reason="integrate: candidate reduction to heads not implemented yet (design.md §12.3)", strict=False)
 def test_reduce_to_heads_drops_ancestors():
-    """A candidate tip that's an ancestor of another candidate is excluded from the antichain."""
-    raise NotImplementedError
+    # "a" is an ancestor of "b"; "c" is unrelated to both.
+    ancestor_pairs = {("a", "b")}
+
+    def is_ancestor(candidate: str, other: str) -> bool:
+        return (candidate, other) in ancestor_pairs
+
+    result = reduce_to_heads(["a", "b", "c"], is_ancestor=is_ancestor)
+
+    assert set(result) == {"b", "c"}
