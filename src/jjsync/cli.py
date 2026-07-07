@@ -1,3 +1,5 @@
+"""jjsync's Click command surface: `scan` and `sync` (design.md §11, §21)."""
+
 from pathlib import Path
 
 import click
@@ -24,13 +26,20 @@ from jjsync.report import render_scan_report
 
 @click.group()
 def cli() -> None:
-    pass
+    """jjsync: distributed jj/Git synchronization via sender-scoped drop branches."""
 
 
 @cli.command()
 @click.argument("target")
 @click.option("--node-id", required=True, help="This node's id.")
 def scan(target: str, node_id: str) -> None:
+    """Print a read-only status report for `target` (design.md §11.1, §17.1).
+    \f
+
+    Args:
+        target: The sync target name.
+        node_id: This node's id.
+    """
     repo_path = Path.cwd()
     backend = detect_backend(repo_path)
     tips = scan_tips(repo_path, target)
@@ -49,6 +58,25 @@ def scan(target: str, node_id: str) -> None:
     help="Whether --remote can receive unresolved jj conflicts (jj backend only).",
 )
 def sync(target: str, node_id: str, remote: str, conflict_capable: bool) -> None:
+    """Fetch, integrate, and publish `target` against `remote` (design.md §11.6, §21).
+
+    Composes: acquire the sync lock -> fetch `remote` -> discover local and
+    remote drop-branch tips -> integrate (via the detected backend) ->
+    publish, if the result is clean or the destination is conflict-capable.
+    \f
+
+    Args:
+        target: The sync target name.
+        node_id: This node's id.
+        remote: The remote to fetch from and publish to.
+        conflict_capable: Whether `remote` may receive unresolved jj
+            conflicts (jj backend only; ignored on the git backend, which
+            never publishes a conflicted result — design.md §13.2).
+
+    Raises:
+        click.ClickException: If there's no local `target` and no drop tips
+            to sync from, or (git backend) if the merge conflicts.
+    """
     repo_path = Path.cwd()
     backend = detect_backend(repo_path)
     with sync_lock(repo_path, backend=backend):
@@ -67,6 +95,23 @@ def sync(target: str, node_id: str, remote: str, conflict_capable: bool) -> None
 def _sync_git(
     repo_path: Path, target: str, node_id: str, remote: str, local_tip: RefTip | None, drop_tips: list[RefTip]
 ) -> None:
+    """The git-backend half of `sync`: merge drop tips into `target`, then publish.
+
+    Args:
+        repo_path: The repository's working directory.
+        target: The sync target name.
+        node_id: This node's id.
+        remote: The remote to publish to.
+        local_tip: The local target's current tip, if any.
+        drop_tips: Local and remote drop-branch tips to merge in.
+
+    Raises:
+        click.ClickException: If there's nothing to sync (`local_tip` is
+            `None` and `drop_tips` is empty), or the merge conflicts —
+            `git_backend.integrate` never publishes a conflicted result
+            (design.md §13.2), so a conflict here surfaces as a command
+            failure rather than a partial publish.
+    """
     if drop_tips:
         try:
             merged_commit = git_integrate(repo_path, target, [t.name for t in drop_tips])
@@ -91,6 +136,28 @@ def _sync_jj(
     drop_tips: list[RefTip],
     conflict_capable: bool,
 ) -> None:
+    """The jj-backend half of `sync`: reduce, integrate, then publish if allowed.
+
+    Args:
+        repo_path: The repository's working directory.
+        target: The sync target name.
+        node_id: This node's id.
+        remote: The remote to publish to.
+        local_tip: The local target's current tip, if any.
+        drop_tips: Local and remote drop-branch tips to merge in.
+        conflict_capable: Whether `remote` may receive an unresolved
+            conflict.
+
+    Raises:
+        click.ClickException: If there's nothing to sync (`local_tip` is
+            `None` and `drop_tips` is empty).
+
+    A single remaining head after `reduce_to_heads` fast-forwards the
+    bookmark instead of creating a redundant merge commit (design.md
+    §12.2 steps 6-7). A conflicted result is published only if `remote` is
+    marked conflict-capable (design.md §14.2, §21 step 7); otherwise it
+    stays local and the command reports it without publishing anything.
+    """
     # design.md §12.2 step 6-7: candidates are the local target plus every
     # drop tip, reduced to a minimal antichain of heads before integrating.
     candidate_ids = list(
@@ -126,11 +193,12 @@ def _sync_jj(
         ref = jj_backend.publish_conflicted(repo_path, remote=remote, node_id=node_id, target=target, commit=commit_id)
         click.echo(f"Synced {target} (conflicted, published to conflict-capable peer): {ref}")
     else:
-        click.echo(f"Integration has conflicts; not published (conflict_policy=no-publish)")
+        click.echo("Integration has conflicts; not published (conflict_policy=no-publish)")
         click.echo(f"  Next: resolve conflicts in {target!r} locally")
 
 
 def main() -> None:
+    """Console-script entry point (see `pyproject.toml`'s `[project.scripts]`)."""
     cli()
 
 
