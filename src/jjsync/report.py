@@ -1,3 +1,5 @@
+"""Rich rendering of a scan report (design.md §17.1)."""
+
 from rich.console import Console
 from rich.table import Table
 
@@ -7,6 +9,20 @@ from jjsync.model import RefTip
 def render_scan_report(
     console: Console, *, target: str, node_id: str, backend: str, tips: list[RefTip]
 ) -> None:
+    """Print a scan report: target/node/backend header, ref tips, remote status.
+
+    Args:
+        console: The Rich console to print to.
+        target: The sync target name.
+        node_id: This node's id.
+        backend: The detected backend (``"jj"`` or ``"git"``), for display
+            only.
+        tips: The ref tips to render — typically the output of
+            `jjsync.backend.git_backend.scan_tips`. Local and drop tips
+            render in one table; remote-target tips (if any) render in a
+            second "Remote targets:" section showing each one's
+            `RefTip.relationship` to the local tip.
+    """
     console.print(f"Target: {target}")
     console.print(f"Node:   {node_id}")
     console.print(f"Backend: {backend}")
