@@ -11,6 +11,10 @@ _DROP_BRANCH_RE = re.compile(r"^refs/heads/synced/(?P<sender_id>[^/]+)/(?P<encod
 _REMOTE_TARGET_RE = re.compile(r"^refs/remotes/(?P<remote>[^/]+)/(?P<target>.+)$")
 
 
+def _remote_drop_branch_re(remote: str) -> re.Pattern[str]:
+    return re.compile(rf"^refs/remotes/{re.escape(remote)}/synced/(?P<sender_id>[^/]+)/(?P<encoded_target>.+)$")
+
+
 class GitMergeConflict(Exception):
     pass
 
@@ -103,6 +107,34 @@ def list_remote_target_tips(repo_path: Path, target: str) -> list[RefTip]:
                     sender_id=None,
                     target=target,
                     remote=match.group("remote"),
+                )
+            )
+    return tips
+
+
+def list_remote_drop_tips(repo_path: Path, remote: str, target: str) -> list[RefTip]:
+    result = subprocess.run(
+        ["git", "for-each-ref", "--format=%(refname) %(objectname)", f"refs/remotes/{remote}/synced/"],
+        cwd=repo_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    encoded_target = encode_target(target)
+    pattern = _remote_drop_branch_re(remote)
+    tips = []
+    for line in result.stdout.splitlines():
+        refname, commit_id = line.split(" ", 1)
+        match = pattern.match(refname)
+        if match and match.group("encoded_target") == encoded_target:
+            tips.append(
+                RefTip(
+                    name=refname,
+                    commit_id=commit_id,
+                    source="drop",
+                    sender_id=match.group("sender_id"),
+                    target=decode_target(match.group("encoded_target")),
+                    remote=remote,
                 )
             )
     return tips
