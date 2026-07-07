@@ -31,8 +31,12 @@ def reduce_to_heads(candidates: list[str], *, is_ancestor: Callable[[str, str], 
         >>> reduce_to_heads(["a", "b", "c"], is_ancestor=lambda x, y: (x, y) in ancestry)
         ['b', 'c']
     """
-    return [
+    result = [
         candidate
         for candidate in candidates
         if not any(is_ancestor(candidate, other) for other in candidates if other != candidate)
     ]
+    assert all(
+        not is_ancestor(x, y) for x in result for y in result if x != y
+    ), "reduce_to_heads postcondition violated: result is not an antichain"
+    return result

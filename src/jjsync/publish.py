@@ -80,8 +80,13 @@ def build_publish_plan(destinations: list[PublishDestination], *, conflicted: bo
             conflict_drop_refs.append(dest.remote)
         else:
             blocked.append(dest.remote)
-    return PublishPlan(
+    plan = PublishPlan(
         clean_drop_refs=tuple(clean_drop_refs),
         conflict_drop_refs=tuple(conflict_drop_refs),
         blocked=tuple(blocked),
     )
+    assigned = [*plan.clean_drop_refs, *plan.conflict_drop_refs, *plan.blocked]
+    assert sorted(assigned) == sorted(dest.remote for dest in destinations), (
+        "build_publish_plan postcondition violated: not a partition of destinations"
+    )
+    return plan

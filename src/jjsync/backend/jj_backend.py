@@ -67,6 +67,10 @@ def integrate(repo_path: Path, target: str, candidate_revisions: list[str]) -> t
         == "true"
     )
     _jj(repo_path, ["bookmark", "set", target, "-r", "@"])
+    target_tip = _jj(repo_path, ["log", "--no-graph", "-r", target, "-T", "commit_id"]).strip()
+    assert target_tip == commit_id, (
+        f"integrate postcondition violated: {target!r} points at {target_tip}, not returned commit {commit_id}"
+    )
     return commit_id, conflicted
 
 

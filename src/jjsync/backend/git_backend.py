@@ -333,7 +333,14 @@ def integrate(repo_path: Path, target: str, candidate_refs: list[str]) -> str:
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=repo_path, capture_output=True, text=True, check=True
     )
-    return head.stdout.strip()
+    commit_id = head.stdout.strip()
+    target_tip = subprocess.run(
+        ["git", "rev-parse", target], cwd=repo_path, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert target_tip == commit_id, (
+        f"integrate postcondition violated: {target!r} points at {target_tip}, not returned commit {commit_id}"
+    )
+    return commit_id
 
 
 def scan_tips(repo_path: Path, target: str) -> list[RefTip]:
