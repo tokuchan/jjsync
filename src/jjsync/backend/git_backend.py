@@ -15,6 +15,30 @@ class GitMergeConflict(Exception):
     pass
 
 
+@dataclasses.dataclass(frozen=True)
+class PublishResult:
+    drop_ref: str
+    direct_push_rejected: bool
+
+
+def publish(repo_path: Path, remote: str, node_id: str, target: str, commit: str) -> PublishResult:
+    encoded_target = encode_target(target)
+    drop_ref = f"refs/heads/synced/{node_id}/{encoded_target}"
+    subprocess.run(["git", "update-ref", drop_ref, commit], cwd=repo_path, check=True)
+    subprocess.run(["git", "push", "-q", remote, drop_ref], cwd=repo_path, check=True)
+
+    # design.md §13.1 step 11: a non-bare/checked-out remote may reject the
+    # direct push — that's a convenience push, not the reliable transport, so
+    # it must not fail the overall publish once the drop branch is through.
+    direct_push = subprocess.run(
+        ["git", "push", "-q", remote, f"{commit}:refs/heads/{target}"],
+        cwd=repo_path,
+        capture_output=True,
+        text=True,
+    )
+    return PublishResult(drop_ref=drop_ref, direct_push_rejected=direct_push.returncode != 0)
+
+
 def list_ref_tips(repo_path: Path, target: str) -> list[RefTip]:
     result = subprocess.run(
         ["git", "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"],
