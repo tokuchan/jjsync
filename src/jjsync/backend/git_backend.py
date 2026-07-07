@@ -140,7 +140,7 @@ def list_remote_drop_tips(repo_path: Path, remote: str, target: str) -> list[Ref
     return tips
 
 
-def _is_ancestor(repo_path: Path, ancestor: str, descendant: str) -> bool:
+def is_ancestor(repo_path: Path, ancestor: str, descendant: str) -> bool:
     result = subprocess.run(
         ["git", "merge-base", "--is-ancestor", ancestor, descendant],
         cwd=repo_path,
@@ -154,8 +154,8 @@ def classify_relationship(
 ) -> Literal["same", "ahead", "behind", "diverged"]:
     if local_commit == other_commit:
         return "same"
-    local_is_ancestor = _is_ancestor(repo_path, local_commit, other_commit)
-    other_is_ancestor = _is_ancestor(repo_path, other_commit, local_commit)
+    local_is_ancestor = is_ancestor(repo_path, local_commit, other_commit)
+    other_is_ancestor = is_ancestor(repo_path, other_commit, local_commit)
     if other_is_ancestor and not local_is_ancestor:
         return "ahead"
     if local_is_ancestor and not other_is_ancestor:

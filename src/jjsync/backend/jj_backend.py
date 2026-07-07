@@ -22,6 +22,10 @@ def integrate(repo_path: Path, target: str, candidate_revisions: list[str]) -> t
     return commit_id, conflicted
 
 
+def fast_forward(repo_path: Path, target: str, commit: str) -> None:
+    _jj(repo_path, ["bookmark", "set", target, "-r", commit])
+
+
 def publish_conflicted(repo_path: Path, remote: str, node_id: str, target: str, commit: str) -> str:
     # design.md §9.3/§14.2: conflicted jj commits go in a distinct
     # jj-conflicts/ namespace, never refs/heads/synced/...
