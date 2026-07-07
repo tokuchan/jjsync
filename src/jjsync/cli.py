@@ -5,7 +5,7 @@ from pathlib import Path
 import click
 from rich.console import Console
 
-from jjsync.backend import detect_backend
+from jjsync.backend import detect_backend, jj_backend
 from jjsync.backend.git_backend import (
     GitMergeConflict,
     fetch,
@@ -16,7 +16,6 @@ from jjsync.backend.git_backend import (
     scan_tips,
 )
 from jjsync.backend.git_backend import integrate as git_integrate
-from jjsync.backend import jj_backend
 from jjsync.integrate import reduce_to_heads
 from jjsync.lock import sync_lock
 from jjsync.model import RefTip
@@ -190,7 +189,9 @@ def _sync_jj(
     )
     plan = build_publish_plan([dest], conflicted=True)
     if remote in plan.conflict_drop_refs:
-        ref = jj_backend.publish_conflicted(repo_path, remote=remote, node_id=node_id, target=target, commit=commit_id)
+        ref = jj_backend.publish_conflicted(
+            repo_path, remote=remote, node_id=node_id, target=target, commit=commit_id
+        )
         click.echo(f"Synced {target} (conflicted, published to conflict-capable peer): {ref}")
     else:
         click.echo("Integration has conflicts; not published (conflict_policy=no-publish)")

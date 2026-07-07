@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pytest
 from click.testing import CliRunner
 
@@ -8,7 +9,9 @@ from support.repo_builders import add_remote, commit_file, init_git_repo, make_d
 
 
 @pytest.mark.integration
-def test_sync_command_integrates_and_publishes_peer_drop_branch(git_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_sync_command_integrates_and_publishes_peer_drop_branch(
+    git_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     peer_repo = init_git_repo(tmp_path / "peer")
     peer_commit = commit_file(peer_repo, "from-peer.txt", "hi\n", "peer commit")
     make_drop_branch(peer_repo, sender_id="laptop", encoded_target="main", ref=peer_commit)

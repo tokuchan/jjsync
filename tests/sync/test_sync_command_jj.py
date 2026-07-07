@@ -1,5 +1,5 @@
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -31,14 +31,20 @@ def test_sync_command_jj_clean_merge(jj_repo: Path, tmp_path: Path, monkeypatch:
     assert result.exit_code == 0, result.output
     assert (jj_repo / "from-peer.txt").exists()
     peer_refs = subprocess.run(
-        ["git", "for-each-ref", "refs/heads/synced/"], cwd=peer_repo, capture_output=True, text=True, check=True
+        ["git", "for-each-ref", "refs/heads/synced/"],
+        cwd=peer_repo,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     assert "asgard/main" in peer_refs.stdout
 
 
 @pytest.mark.integration
 @requires_jj
-def test_sync_command_jj_conflict_blocks_git_peer(jj_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_sync_command_jj_conflict_blocks_git_peer(
+    jj_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     # Plain Git peer: NOT conflict-capable. It publishes a drop branch that
     # conflicts with a local change, so the sync must integrate locally but
     # refuse to publish anything back — the peer must never see the conflict.

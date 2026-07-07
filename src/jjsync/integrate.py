@@ -1,6 +1,6 @@
 """Candidate-tip reduction for integration (design.md §12.3)."""
 
-from typing import Callable
+from collections.abc import Callable
 
 
 def reduce_to_heads(candidates: list[str], *, is_ancestor: Callable[[str, str], bool]) -> list[str]:
@@ -36,7 +36,7 @@ def reduce_to_heads(candidates: list[str], *, is_ancestor: Callable[[str, str], 
         for candidate in candidates
         if not any(is_ancestor(candidate, other) for other in candidates if other != candidate)
     ]
-    assert all(
-        not is_ancestor(x, y) for x in result for y in result if x != y
-    ), "reduce_to_heads postcondition violated: result is not an antichain"
+    assert all(not is_ancestor(x, y) for x in result for y in result if x != y), (
+        "reduce_to_heads postcondition violated: result is not an antichain"
+    )
     return result

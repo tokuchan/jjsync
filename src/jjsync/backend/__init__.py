@@ -19,9 +19,7 @@ def detect_backend(repo_path: Path) -> Literal["jj", "git"]:
         ``"jj"`` if `repo_path` is a jj repo, otherwise ``"git"``.
     """
     try:
-        result = subprocess.run(
-            ["jj", "root"], cwd=repo_path, capture_output=True, text=True
-        )
+        result = subprocess.run(["jj", "root"], cwd=repo_path, capture_output=True, text=True)
     except FileNotFoundError:
         return "git"
     return "jj" if result.returncode == 0 else "git"

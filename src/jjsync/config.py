@@ -78,9 +78,7 @@ def parse_node_registry(toml_text: str) -> dict[str, NodeInfo]:
     nodes = data.get("nodes", {})
     for node_id in nodes:
         if not NODE_ID_PATTERN.match(node_id):
-            raise ValueError(
-                f"invalid node id {node_id!r}: must match [A-Za-z0-9._-]+ (no slashes)"
-            )
+            raise ValueError(f"invalid node id {node_id!r}: must match [A-Za-z0-9._-]+ (no slashes)")
     return {
         node_id: NodeInfo(
             node_id=node_id,

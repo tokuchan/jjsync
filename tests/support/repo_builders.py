@@ -20,9 +20,7 @@ FROZEN_GIT_ENV = {
 def _run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> str:
     """Run `cmd` in `cwd` with `FROZEN_GIT_ENV` merged in; return stdout."""
     full_env = {**os.environ, **FROZEN_GIT_ENV, **(env or {})}
-    result = subprocess.run(
-        cmd, cwd=cwd, env=full_env, check=True, capture_output=True, text=True
-    )
+    result = subprocess.run(cmd, cwd=cwd, env=full_env, check=True, capture_output=True, text=True)
     return result.stdout
 
 

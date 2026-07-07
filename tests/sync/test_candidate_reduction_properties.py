@@ -9,9 +9,7 @@ _LABELS = st.integers(min_value=0, max_value=10).map(str)
 
 @pytest.mark.unit
 @given(candidates=st.lists(_LABELS, unique=True, min_size=1, max_size=8), data=st.data())
-def test_reduce_to_heads_result_is_a_subset_and_antichain(
-    candidates: list[str], data: st.DataObject
-) -> None:
+def test_reduce_to_heads_result_is_a_subset_and_antichain(candidates: list[str], data: st.DataObject) -> None:
     # An arbitrary (not necessarily transitive/acyclic) ancestor relation --
     # reduce_to_heads's contract doesn't assume one, so neither does this test.
     ancestry: set[tuple[str, str]] = data.draw(

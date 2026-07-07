@@ -23,7 +23,9 @@ _REMOTE_TARGET_RE = re.compile(r"^refs/remotes/(?P<remote>[^/]+)/(?P<target>.+)$
 
 def _remote_drop_branch_re(remote: str) -> re.Pattern[str]:
     """Build the drop-branch-under-one-remote regex used by `list_remote_drop_tips`."""
-    return re.compile(rf"^refs/remotes/{re.escape(remote)}/synced/(?P<sender_id>[^/]+)/(?P<encoded_target>.+)$")
+    return re.compile(
+        rf"^refs/remotes/{re.escape(remote)}/synced/(?P<sender_id>[^/]+)/(?P<encoded_target>.+)$"
+    )
 
 
 class GitMergeConflict(Exception):
@@ -51,9 +53,7 @@ def fetch(repo_path: Path, remote: str) -> None:
             so callers get a clean, typed error instead of a bare
             `subprocess.CalledProcessError` (design.md §19.3).
     """
-    result = subprocess.run(
-        ["git", "fetch", "-q", remote], cwd=repo_path, capture_output=True, text=True
-    )
+    result = subprocess.run(["git", "fetch", "-q", remote], cwd=repo_path, capture_output=True, text=True)
     if result.returncode != 0:
         raise FetchFailed(f"fetch from {remote!r} failed: {result.stderr.strip()}")
 
@@ -338,7 +338,8 @@ def integrate(repo_path: Path, target: str, candidate_refs: list[str]) -> str:
         ["git", "rev-parse", target], cwd=repo_path, capture_output=True, text=True, check=True
     ).stdout.strip()
     assert target_tip == commit_id, (
-        f"integrate postcondition violated: {target!r} points at {target_tip}, not returned commit {commit_id}"
+        f"integrate postcondition violated: {target!r} points at {target_tip}, "
+        f"not returned commit {commit_id}"
     )
     return commit_id
 

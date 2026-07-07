@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pytest
 
 from jjsync.backend.git_backend import GitMergeConflict, integrate

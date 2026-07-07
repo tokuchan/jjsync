@@ -62,7 +62,9 @@ def build_publish_plan(destinations: list[PublishDestination], *, conflicted: bo
         don't just filter it.
 
     Example:
-        >>> capable = PublishDestination(remote="laptop", node_id="laptop", node_kind="jj", conflict_capable=True)
+        >>> capable = PublishDestination(
+        ...     remote="laptop", node_id="laptop", node_kind="jj", conflict_capable=True
+        ... )
         >>> not_capable = PublishDestination(remote="nas", node_id="nas", node_kind="git")
         >>> plan = build_publish_plan([capable, not_capable], conflicted=True)
         >>> plan.conflict_drop_refs

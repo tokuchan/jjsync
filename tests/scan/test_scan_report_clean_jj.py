@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pytest
 from approvaltests import Options, verify
 from approvaltests.scrubbers.scrubbers import create_regex_scrubber
@@ -8,9 +9,7 @@ from jjsync.cli import cli
 from support.markers import requires_jj
 from support.repo_builders import make_drop_branch
 
-_SCRUB_HASHES = Options().with_scrubber(
-    create_regex_scrubber(r"[0-9a-f]{7,40}", lambda i: f"<sha:{i}>")
-)
+_SCRUB_HASHES = Options().with_scrubber(create_regex_scrubber(r"[0-9a-f]{7,40}", lambda i: f"<sha:{i}>"))
 
 
 @pytest.mark.approval

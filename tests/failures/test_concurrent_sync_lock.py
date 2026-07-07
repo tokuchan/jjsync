@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pytest
 
 from jjsync.lock import SyncLockHeld, sync_lock
