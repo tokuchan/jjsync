@@ -24,15 +24,25 @@ def _run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> str:
     return result.stdout
 
 
-def init_git_repo(path: Path) -> Path:
-    """Create a plain git repo at `path` with one commit (README.md)."""
+def init_git_repo(path: Path, filename: str = "README.md", content: str = "hello\n") -> Path:
+    """Create a plain git repo at `path` with one commit.
+
+    `filename`/`content` default to fixed values so two `init_git_repo` calls
+    with default arguments (plus `FROZEN_GIT_ENV`'s fixed identity/dates)
+    produce byte-identical initial commits -- most fixtures want that
+    shared-ancestry convenience. Pass a distinct `filename` when a test needs
+    two repos with genuinely unrelated histories that still merge cleanly
+    (e.g. proving `git_backend.integrate` handles real independently-created
+    nodes, not just accidentally-identical fixture repos) -- a distinct
+    `content` alone would still collide on the same path.
+    """
     path.mkdir(parents=True, exist_ok=True)
     _run(["git", "init", "-q", "-b", "main"], cwd=path)
     # Throwaway fixture repo: don't inherit the host's commit.gpgsign, or this
     # would fail on any machine (or CI runner) without a usable gpg agent.
     _run(["git", "config", "commit.gpgsign", "false"], cwd=path)
-    (path / "README.md").write_text("hello\n")
-    _run(["git", "add", "README.md"], cwd=path)
+    (path / filename).write_text(content)
+    _run(["git", "add", filename], cwd=path)
     _run(["git", "commit", "-q", "-m", "initial commit"], cwd=path)
     return path
 

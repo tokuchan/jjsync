@@ -309,6 +309,9 @@ def integrate(repo_path: Path, target: str, candidate_refs: list[str]) -> str:
     Preconditions:
         `target` must already exist as a local branch; every ref in
         `candidate_refs` must already exist in `repo_path`'s object store.
+        `candidate_refs` need not share a common ancestor with `target` —
+        independently-created nodes are the normal case for this tool, so
+        the merge always allows unrelated histories.
 
     Postconditions:
         On success (no `GitMergeConflict`), `target` points at the
@@ -320,8 +323,13 @@ def integrate(repo_path: Path, target: str, candidate_refs: list[str]) -> str:
             failure is inspectable/resolvable with plain git.
     """
     subprocess.run(["git", "checkout", "-q", target], cwd=repo_path, check=True)
+    # --allow-unrelated-histories: independently-created nodes with no shared
+    # ancestor are the normal case for this tool (design.md borrows
+    # git-annex's sync model specifically for that), not an edge case --
+    # without this, git refuses the merge outright before any real conflict
+    # detection even runs.
     result = subprocess.run(
-        ["git", "merge", "-q", "--no-edit", *candidate_refs],
+        ["git", "merge", "-q", "--no-edit", "--allow-unrelated-histories", *candidate_refs],
         cwd=repo_path,
         capture_output=True,
         text=True,
