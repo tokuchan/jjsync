@@ -110,3 +110,10 @@ same as any git hook). If the gate blocks a commit, fix the actual finding —
 don't reach for `git commit --no-verify` to route around it; that defeats the
 reason this gate exists. To run it manually without committing:
 `uv run pre-commit run --all-files`.
+
+In a sandboxed agent environment: the hook's `uv run` subprocess doesn't
+inherit ad-hoc `UV_CACHE_DIR` exports set only for a single sandboxed Bash
+call, and `~/.cache/uv` (uv's real default) is typically read-only under
+sandboxing — so `git commit` on any commit that touches `.py` files may need
+to run with the sandbox disabled for that one command. This is a sandbox/
+environment quirk, not a reason to skip the gate or pass `--no-verify`.
