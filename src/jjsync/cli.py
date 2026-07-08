@@ -16,6 +16,7 @@ from jjsync.backend.git_backend import (
     scan_tips,
 )
 from jjsync.backend.git_backend import integrate as git_integrate
+from jjsync.config import resolve_node_id
 from jjsync.integrate import reduce_to_heads
 from jjsync.lock import sync_lock
 from jjsync.model import RefTip
@@ -30,25 +31,41 @@ def cli() -> None:
 
 @cli.command()
 @click.argument("target")
-@click.option("--node-id", required=True, help="This node's id.")
-def scan(target: str, node_id: str) -> None:
+@click.option(
+    "--node-id",
+    default=None,
+    help="This node's id. Falls back to node_id in .jjsync.toml if omitted.",
+)
+def scan(target: str, node_id: str | None) -> None:
     """Print a read-only status report for `target` (design.md §11.1, §17.1).
     \f
 
     Args:
         target: The sync target name.
-        node_id: This node's id.
+        node_id: This node's id, or `None` to read it from `.jjsync.toml`.
+
+    Raises:
+        click.ClickException: If `node_id` is `None` and `.jjsync.toml`
+            doesn't provide one either.
     """
     repo_path = Path.cwd()
+    try:
+        resolved_node_id = resolve_node_id(repo_path, node_id)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
     backend = detect_backend(repo_path)
     tips = scan_tips(repo_path, target)
     console = Console()
-    render_scan_report(console, target=target, node_id=node_id, backend=backend, tips=tips)
+    render_scan_report(console, target=target, node_id=resolved_node_id, backend=backend, tips=tips)
 
 
 @cli.command()
 @click.argument("target")
-@click.option("--node-id", required=True, help="This node's id.")
+@click.option(
+    "--node-id",
+    default=None,
+    help="This node's id. Falls back to node_id in .jjsync.toml if omitted.",
+)
 @click.option("--remote", required=True, help="Remote to fetch from and publish to.")
 @click.option(
     "--conflict-capable",
@@ -56,7 +73,7 @@ def scan(target: str, node_id: str) -> None:
     default=False,
     help="Whether --remote can receive unresolved jj conflicts (jj backend only).",
 )
-def sync(target: str, node_id: str, remote: str, conflict_capable: bool) -> None:
+def sync(target: str, node_id: str | None, remote: str, conflict_capable: bool) -> None:
     """Fetch, integrate, and publish `target` against `remote` (design.md §11.6, §21).
 
     Composes: acquire the sync lock -> fetch `remote` -> discover local and
@@ -66,17 +83,22 @@ def sync(target: str, node_id: str, remote: str, conflict_capable: bool) -> None
 
     Args:
         target: The sync target name.
-        node_id: This node's id.
+        node_id: This node's id, or `None` to read it from `.jjsync.toml`.
         remote: The remote to fetch from and publish to.
         conflict_capable: Whether `remote` may receive unresolved jj
             conflicts (jj backend only; ignored on the git backend, which
             never publishes a conflicted result — design.md §13.2).
 
     Raises:
-        click.ClickException: If there's no local `target` and no drop tips
-            to sync from, or (git backend) if the merge conflicts.
+        click.ClickException: If `node_id` is `None` and `.jjsync.toml`
+            doesn't provide one either, if there's no local `target` and no
+            drop tips to sync from, or (git backend) if the merge conflicts.
     """
     repo_path = Path.cwd()
+    try:
+        resolved_node_id = resolve_node_id(repo_path, node_id)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
     backend = detect_backend(repo_path)
     with sync_lock(repo_path, backend=backend):
         fetch(repo_path, remote)
@@ -86,9 +108,9 @@ def sync(target: str, node_id: str, remote: str, conflict_capable: bool) -> None
         drop_tips = [t for t in local_tips if t.source == "drop"] + remote_drop_tips
 
         if backend == "jj":
-            _sync_jj(repo_path, target, node_id, remote, local_tip, drop_tips, conflict_capable)
+            _sync_jj(repo_path, target, resolved_node_id, remote, local_tip, drop_tips, conflict_capable)
         else:
-            _sync_git(repo_path, target, node_id, remote, local_tip, drop_tips)
+            _sync_git(repo_path, target, resolved_node_id, remote, local_tip, drop_tips)
 
 
 def _sync_git(

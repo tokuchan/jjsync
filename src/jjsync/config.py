@@ -7,6 +7,7 @@ pydantic/dataclass boundary rule this follows.
 
 import re
 import tomllib
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -88,6 +89,30 @@ def parse_project_config(toml_text: str) -> ProjectConfig:
     if "node_id" not in data:
         raise ValueError("invalid .jjsync.toml: missing required field node_id")
     return ProjectConfig(node_id=data["node_id"])
+
+
+def resolve_node_id(repo_path: Path, node_id: str | None) -> str:
+    """Resolve this node's id: an explicit flag wins, else fall back to config.
+
+    Args:
+        repo_path: The directory to look for ``.jjsync.toml`` in.
+        node_id: An explicitly-provided node id (e.g. from a `--node-id`
+            CLI flag), or `None` if the caller didn't provide one.
+
+    Returns:
+        `node_id` if given; otherwise the `node_id` parsed from
+        ``repo_path / ".jjsync.toml"``.
+
+    Raises:
+        ValueError: If `node_id` is `None` and there's no ``.jjsync.toml``
+            in `repo_path` (or it exists but doesn't resolve to a node id).
+    """
+    if node_id is not None:
+        return node_id
+    config_path = repo_path / ".jjsync.toml"
+    if not config_path.exists():
+        raise ValueError("no node id: pass --node-id, or add node_id to .jjsync.toml in the repo root")
+    return parse_project_config(config_path.read_text()).node_id
 
 
 def parse_node_registry(toml_text: str) -> dict[str, NodeInfo]:
