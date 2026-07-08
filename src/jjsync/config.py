@@ -44,6 +44,52 @@ class NodeInfo(BaseModel):
     trusted: bool
 
 
+class ProjectConfig(BaseModel):
+    """The top level of a ``.jjsync.toml`` document (design.md §8).
+
+    Only models `node_id` so far — `schema_version`, `default_backend`, and
+    the `[targets.*]` tables from design.md §8's full example aren't parsed
+    yet; add them here as a caller actually needs them, per the project's
+    tracer-bullet convention, not speculatively.
+
+    Attributes:
+        node_id: This node's own id — the config author's answer to "who am
+            I," distinct from the `[nodes.*]` registry, which describes
+            *other* nodes.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    node_id: str
+
+
+def parse_project_config(toml_text: str) -> ProjectConfig:
+    """Parse the top-level fields of a ``.jjsync.toml`` document.
+
+    Args:
+        toml_text: The config file contents.
+
+    Returns:
+        A `ProjectConfig` with this node's own `node_id`.
+
+    Raises:
+        ValueError: If `toml_text` isn't valid TOML, `node_id` is missing,
+            or `node_id` isn't a string (pydantic's `ValidationError` is a
+            `ValueError` subclass).
+
+    Example:
+        >>> parse_project_config('node_id = "asgard"').node_id
+        'asgard'
+    """
+    try:
+        data = tomllib.loads(toml_text)
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError(f"invalid .jjsync.toml: {e}") from e
+    if "node_id" not in data:
+        raise ValueError("invalid .jjsync.toml: missing required field node_id")
+    return ProjectConfig(node_id=data["node_id"])
+
+
 def parse_node_registry(toml_text: str) -> dict[str, NodeInfo]:
     """Parse the ``[nodes.*]`` tables of a ``.jjsync.toml`` document.
 
