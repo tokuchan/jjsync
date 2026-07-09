@@ -24,6 +24,25 @@ def _jj(repo_path: Path, args: list[str]) -> str:
     return result.stdout
 
 
+def is_conflicted(repo_path: Path, revision: str) -> bool:
+    """Check whether `revision` is a conflicted commit (design.md §4.2).
+
+    Args:
+        repo_path: The repository's working directory.
+        revision: A bookmark name, commit id, or any jj-resolvable revset.
+
+    Returns:
+        Whether jj represents `revision` as conflicted.
+
+    Preconditions:
+        `revision` must already be resolvable in `repo_path`.
+    """
+    return (
+        _jj(repo_path, ["log", "--no-graph", "-r", revision, "-T", 'if(conflict, "true", "false")']).strip()
+        == "true"
+    )
+
+
 def integrate(repo_path: Path, target: str, candidate_revisions: list[str]) -> tuple[str, bool]:
     """Merge candidate revisions via ``jj new`` and move the target bookmark.
 
@@ -62,10 +81,7 @@ def integrate(repo_path: Path, target: str, candidate_revisions: list[str]) -> t
     """
     _jj(repo_path, ["new", *candidate_revisions, "-m", f"integrate {target}"])
     commit_id = _jj(repo_path, ["log", "--no-graph", "-r", "@", "-T", "commit_id"]).strip()
-    conflicted = (
-        _jj(repo_path, ["log", "--no-graph", "-r", "@", "-T", 'if(conflict, "true", "false")']).strip()
-        == "true"
-    )
+    conflicted = is_conflicted(repo_path, "@")
     _jj(repo_path, ["bookmark", "set", target, "-r", "@"])
     target_tip = _jj(repo_path, ["log", "--no-graph", "-r", target, "-T", "commit_id"]).strip()
     assert target_tip == commit_id, (

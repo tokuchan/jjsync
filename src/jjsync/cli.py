@@ -181,7 +181,60 @@ def _sync_git(
     drop_tips: list[RefTip],
     remote_target_tips: list[RefTip],
 ) -> None:
-    """The git-backend half of `sync`: merge candidates into `target`, then publish to every remote.
+    """The git-backend half of `sync`: `_integrate_git` then `_publish_git`.
+
+    Args: see `_integrate_git`/`_publish_git`.
+
+    Raises:
+        click.ClickException: see `_integrate_git`.
+    """
+    merged_commit = _integrate_git(repo_path, target, local_tip, drop_tips, remote_target_tips)
+    _publish_git(repo_path, target, node_id, remotes, merged_commit)
+
+
+def _integrate_git(
+    repo_path: Path,
+    target: str,
+    local_tip: RefTip | None,
+    drop_tips: list[RefTip],
+    remote_target_tips: list[RefTip],
+) -> str:
+    """Merge candidates into `target` via the git backend (design.md §11.3, §13.1).
+
+    Args:
+        repo_path: The repository's working directory.
+        target: The sync target name.
+        local_tip: The local target's current tip, if any.
+        drop_tips: Local and remote drop-branch tips to merge in.
+        remote_target_tips: Remote peers' direct target-bookmark tips to
+            merge in (design.md §13.1 step 6) — distinct from `drop_tips`,
+            since a peer may have advanced `target` directly without ever
+            publishing a drop branch.
+
+    Returns:
+        The resulting commit id.
+
+    Raises:
+        click.ClickException: If there's nothing to integrate (`local_tip`
+            is `None` and both `drop_tips` and `remote_target_tips` are
+            empty), or the merge conflicts — `git_backend.integrate` never
+            leaves a partially-integrated result (design.md §13.2), so a
+            conflict here surfaces as a command failure.
+    """
+    candidates = drop_tips + remote_target_tips
+    if candidates:
+        try:
+            return git_integrate(repo_path, target, [t.name for t in candidates])
+        except GitMergeConflict as e:
+            raise click.ClickException(str(e)) from e
+    elif local_tip is not None:
+        return local_tip.commit_id
+    else:
+        raise click.ClickException(f"no local {target!r} to sync")
+
+
+def _publish_git(repo_path: Path, target: str, node_id: str, remotes: list[str], commit: str) -> None:
+    """Publish `commit` as `target`'s integration result to every remote (design.md §11.5, §13.1).
 
     Args:
         repo_path: The repository's working directory.
@@ -190,33 +243,10 @@ def _sync_git(
         remotes: The remotes to publish to (design.md §12.4: the drop
             bookmark is published to every configured remote, not just
             one).
-        local_tip: The local target's current tip, if any.
-        drop_tips: Local and remote drop-branch tips to merge in.
-        remote_target_tips: Remote peers' direct target-bookmark tips to
-            merge in (design.md §13.1 step 6) — distinct from `drop_tips`,
-            since a peer may have advanced `target` directly without ever
-            publishing a drop branch.
-
-    Raises:
-        click.ClickException: If there's nothing to sync (`local_tip` is
-            `None` and both `drop_tips` and `remote_target_tips` are
-            empty), or the merge conflicts — `git_backend.integrate` never
-            publishes a conflicted result (design.md §13.2), so a conflict
-            here surfaces as a command failure rather than a partial
-            publish.
+        commit: The integration result to publish.
     """
-    candidates = drop_tips + remote_target_tips
-    if candidates:
-        try:
-            merged_commit = git_integrate(repo_path, target, [t.name for t in candidates])
-        except GitMergeConflict as e:
-            raise click.ClickException(str(e)) from e
-    elif local_tip is not None:
-        merged_commit = local_tip.commit_id
-    else:
-        raise click.ClickException(f"no local {target!r} to sync")
     for remote in remotes:
-        result = publish(repo_path, remote=remote, node_id=node_id, target=target, commit=merged_commit)
+        result = publish(repo_path, remote=remote, node_id=node_id, target=target, commit=commit)
         click.echo(f"Synced {target} to {remote}: {result.drop_ref}")
         if result.direct_push_rejected:
             click.echo(f"  direct push of {target!r} to {remote} was rejected (drop branch still published)")
@@ -232,39 +262,47 @@ def _sync_jj(
     remote_target_tips: list[RefTip],
     conflict_capable: bool,
 ) -> None:
-    """The jj-backend half of `sync`: reduce, integrate once, then publish to each remote if allowed.
+    """The jj-backend half of `sync`: `_integrate_jj` then `_publish_jj`.
+
+    Args: see `_integrate_jj`/`_publish_jj`.
+
+    Raises:
+        click.ClickException: see `_integrate_jj`.
+    """
+    commit_id, conflicted = _integrate_jj(repo_path, target, local_tip, drop_tips, remote_target_tips)
+    _publish_jj(repo_path, target, node_id, remotes, commit_id, conflicted, conflict_capable)
+
+
+def _integrate_jj(
+    repo_path: Path,
+    target: str,
+    local_tip: RefTip | None,
+    drop_tips: list[RefTip],
+    remote_target_tips: list[RefTip],
+) -> tuple[str, bool]:
+    """Reduce candidates to heads and integrate once via the jj backend (design.md §11.3, §12.2, §12.3).
 
     Args:
         repo_path: The repository's working directory.
         target: The sync target name.
-        node_id: This node's id.
-        remotes: The remotes to publish to (design.md §12.4).
         local_tip: The local target's current tip, if any.
         drop_tips: Local and remote drop-branch tips to merge in.
         remote_target_tips: Remote peers' direct target-bookmark tips to
             merge in (design.md §12.2 step 6) — distinct from `drop_tips`,
             since a peer may have advanced `target` directly without ever
             publishing a drop branch.
-        conflict_capable: Whether the remotes in `remotes` may receive an
-            unresolved conflict, applied uniformly to all of them (the
-            node registry's per-remote `conflict_capable` from
-            `.jjsync.toml`'s `[nodes.*]` tables isn't consulted yet — this
-            flag is a blunter, CLI-wide override until a caller needs
-            per-remote granularity).
+
+    Returns:
+        A ``(commit_id, conflicted)`` pair — see `jj_backend.integrate`.
 
     Raises:
-        click.ClickException: If there's nothing to sync (`local_tip` is
-            `None` and both `drop_tips` and `remote_target_tips` are
+        click.ClickException: If there's nothing to integrate (`local_tip`
+            is `None` and both `drop_tips` and `remote_target_tips` are
             empty).
 
     A single remaining head after `reduce_to_heads` fast-forwards the
     bookmark instead of creating a redundant merge commit (design.md
-    §12.2 steps 6-7). One integration is built regardless of how many
-    remotes there are (design.md §12.2 step 8 — a single integration
-    revision, not one per remote); its result is then routed to every
-    remote via `build_publish_plan` (design.md §14.2, §21 step 7): clean
-    results go to all of them, a conflicted result only to the ones marked
-    conflict-capable, and the rest are reported as blocked.
+    §12.2 steps 6-7).
     """
     # design.md §12.2 step 6-7: candidates are the local target, every drop
     # tip, and every remote target tip, reduced to a minimal antichain of
@@ -285,9 +323,39 @@ def _sync_jj(
         commit_id, conflicted = heads[0], False
         if local_tip is None or commit_id != local_tip.commit_id:
             jj_backend.fast_forward(repo_path, target, commit_id)
-    else:
-        commit_id, conflicted = jj_backend.integrate(repo_path, target, heads)
+        return commit_id, conflicted
+    return jj_backend.integrate(repo_path, target, heads)
 
+
+def _publish_jj(
+    repo_path: Path,
+    target: str,
+    node_id: str,
+    remotes: list[str],
+    commit_id: str,
+    conflicted: bool,
+    conflict_capable: bool,
+) -> None:
+    """Route `commit_id` to every remote per its conflict state (design.md §11.5, §14.2, §21 step 7).
+
+    Args:
+        repo_path: The repository's working directory.
+        target: The sync target name.
+        node_id: This node's id.
+        remotes: The remotes to publish to (design.md §12.4).
+        commit_id: The integration result to publish.
+        conflicted: Whether `commit_id` is a conflicted jj commit.
+        conflict_capable: Whether the remotes in `remotes` may receive an
+            unresolved conflict, applied uniformly to all of them (the
+            node registry's per-remote `conflict_capable` from
+            `.jjsync.toml`'s `[nodes.*]` tables isn't consulted yet — this
+            flag is a blunter, CLI-wide override until a caller needs
+            per-remote granularity).
+
+    Every destination is routed via `build_publish_plan`: clean results go
+    to all of them, a conflicted result only to the ones marked
+    conflict-capable, and the rest are reported as blocked.
+    """
     destinations = [
         PublishDestination(
             remote=remote,
