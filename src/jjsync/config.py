@@ -165,6 +165,39 @@ def resolve_node_id(repo_path: Path, node_id: str | None) -> str:
     return parse_project_config(config_path.read_text()).node_id
 
 
+def resolve_remotes(repo_path: Path, target: str, remote: str | None) -> list[str]:
+    """Resolve the remotes to sync `target` against: an explicit flag wins, else config.
+
+    Args:
+        repo_path: The directory to look for ``.jjsync.toml`` in.
+        target: The sync target name.
+        remote: An explicitly-provided single remote (e.g. from a
+            `--remote` CLI flag), or `None` if the caller didn't provide
+            one.
+
+    Returns:
+        `[remote]` if `remote` is given — an explicit flag names exactly
+        one remote, overriding config entirely (mirrors `resolve_node_id`'s
+        flag-wins behavior). Otherwise, the `remotes` list parsed from
+        ``repo_path / ".jjsync.toml"``'s ``[targets.<target>]`` table
+        (design.md §12.2 step 4).
+
+    Raises:
+        ValueError: If `remote` is `None` and there's no ``.jjsync.toml``
+            in `repo_path` (or it exists but has no ``[targets.<target>]``
+            table with a `remotes` list).
+    """
+    if remote is not None:
+        return [remote]
+    config_path = repo_path / ".jjsync.toml"
+    if not config_path.exists():
+        raise ValueError(
+            f"no remotes: pass --remote, or add [targets.{target}] with a remotes "
+            "list to .jjsync.toml in the repo root"
+        )
+    return parse_target_config(config_path.read_text(), target).remotes
+
+
 def parse_node_registry(toml_text: str) -> dict[str, NodeInfo]:
     """Parse the ``[nodes.*]`` tables of a ``.jjsync.toml`` document.
 
