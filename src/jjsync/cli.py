@@ -17,12 +17,12 @@ from jjsync.backend.git_backend import (
     scan_tips,
 )
 from jjsync.backend.git_backend import integrate as git_integrate
-from jjsync.config import resolve_node_id, resolve_remotes
+from jjsync.config import parse_node_registry, resolve_node_id, resolve_remotes
 from jjsync.integrate import reduce_to_heads
 from jjsync.lock import sync_lock
 from jjsync.model import RefTip
 from jjsync.publish import PublishDestination, build_publish_plan
-from jjsync.report import render_scan_report
+from jjsync.report import render_node_list_report, render_scan_report
 
 
 @click.group()
@@ -283,6 +283,28 @@ def _sync_jj(
             "(conflict_policy=no-publish)"
         )
         click.echo(f"  Next: resolve conflicts in {target!r} locally")
+
+
+@cli.group()
+def nodes() -> None:
+    """Inspect the ``.jjsync.toml`` node registry (design.md §11)."""
+
+
+@nodes.command("list")
+def nodes_list() -> None:
+    """Print the configured node registry (design.md §11 `jjsync nodes list`).
+    \f
+
+    Raises:
+        click.ClickException: If there's no ``.jjsync.toml`` in the current
+            directory.
+    """
+    repo_path = Path.cwd()
+    config_path = repo_path / ".jjsync.toml"
+    if not config_path.exists():
+        raise click.ClickException(f"no node registry: add [nodes.*] tables to {config_path}")
+    registry = parse_node_registry(config_path.read_text())
+    render_node_list_report(Console(), nodes=registry)
 
 
 def main() -> None:

@@ -1,0 +1,3 @@
+ node    kind  conflict-capable  trusted 
+ asgard  jj    True              True    
+ nas     git   False             True    
