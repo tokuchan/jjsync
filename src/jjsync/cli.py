@@ -432,6 +432,72 @@ def _publish_jj(
         click.echo(f"  Next: resolve conflicts in {target!r} locally")
 
 
+@cli.command(name="publish")
+@click.argument("target")
+@click.option(
+    "--node-id",
+    default=None,
+    help="This node's id. Falls back to node_id in .jjsync.toml if omitted.",
+)
+@click.option(
+    "--remote",
+    default=None,
+    help="Remote to publish to. Falls back to [targets.<target>].remotes in .jjsync.toml if omitted.",
+)
+@click.option(
+    "--conflict-capable",
+    is_flag=True,
+    default=False,
+    help="Whether the remote(s) can receive unresolved jj conflicts (jj backend only).",
+)
+def publish_cmd(target: str, node_id: str | None, remote: str | None, conflict_capable: bool) -> None:
+    """Publish `target`'s current local state to its remotes (design.md §11.5).
+
+    Publishes whatever `target` already points to locally — run `jjsync
+    integrate` first if it needs updating.
+    \f
+
+    Args:
+        target: The sync target name.
+        node_id: This node's id, or `None` to read it from `.jjsync.toml`.
+        remote: A single remote to publish to, or `None` to use every
+            remote listed in `.jjsync.toml`'s ``[targets.<target>]``
+            table.
+        conflict_capable: Whether the resolved remote(s) may receive an
+            unresolved jj conflict (jj backend only; ignored on the git
+            backend, where a conflicted merge is never left on `target` in
+            the first place — design.md §13.2).
+
+    Raises:
+        click.ClickException: If `node_id` or `remote` can't be resolved,
+            or there's no local `target` to publish.
+    """
+    repo_path = Path.cwd()
+    try:
+        resolved_node_id = resolve_node_id(repo_path, node_id)
+        remotes = resolve_remotes(repo_path, target, remote)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    backend = detect_backend(repo_path)
+    local_tip = next((t for t in list_ref_tips(repo_path, target) if t.source == "local"), None)
+    if local_tip is None:
+        raise click.ClickException(f"no local {target!r} to publish")
+    with sync_lock(repo_path, backend=backend):
+        if backend == "jj":
+            conflicted = jj_backend.is_conflicted(repo_path, local_tip.commit_id)
+            _publish_jj(
+                repo_path,
+                target,
+                resolved_node_id,
+                remotes,
+                local_tip.commit_id,
+                conflicted,
+                conflict_capable,
+            )
+        else:
+            _publish_git(repo_path, target, resolved_node_id, remotes, local_tip.commit_id)
+
+
 @cli.group()
 def nodes() -> None:
     """Inspect the ``.jjsync.toml`` node registry (design.md §11)."""
