@@ -12,6 +12,7 @@ from jjsync.backend.git_backend import (
     is_ancestor,
     list_ref_tips,
     list_remote_drop_tips,
+    list_remote_target_tips,
     publish,
     scan_tips,
 )
@@ -118,13 +119,27 @@ def sync(target: str, node_id: str | None, remote: str | None, conflict_capable:
             fetch(repo_path, r)
         local_tips = list_ref_tips(repo_path, target)
         remote_drop_tips = [t for r in remotes for t in list_remote_drop_tips(repo_path, r, target)]
+        # design.md §12.2 step 6 / §13.1 step 6: a peer's direct target
+        # bookmark is its own candidate source, distinct from drop tips --
+        # scoped to `remotes` (this target's configured remotes), not every
+        # remote the repo happens to have fetched for unrelated purposes.
+        remote_target_tips = [t for t in list_remote_target_tips(repo_path, target) if t.remote in remotes]
         local_tip = next((t for t in local_tips if t.source == "local"), None)
         drop_tips = [t for t in local_tips if t.source == "drop"] + remote_drop_tips
 
         if backend == "jj":
-            _sync_jj(repo_path, target, resolved_node_id, remotes, local_tip, drop_tips, conflict_capable)
+            _sync_jj(
+                repo_path,
+                target,
+                resolved_node_id,
+                remotes,
+                local_tip,
+                drop_tips,
+                remote_target_tips,
+                conflict_capable,
+            )
         else:
-            _sync_git(repo_path, target, resolved_node_id, remotes, local_tip, drop_tips)
+            _sync_git(repo_path, target, resolved_node_id, remotes, local_tip, drop_tips, remote_target_tips)
 
 
 def _sync_git(
@@ -134,8 +149,9 @@ def _sync_git(
     remotes: list[str],
     local_tip: RefTip | None,
     drop_tips: list[RefTip],
+    remote_target_tips: list[RefTip],
 ) -> None:
-    """The git-backend half of `sync`: merge drop tips into `target`, then publish to every remote.
+    """The git-backend half of `sync`: merge candidates into `target`, then publish to every remote.
 
     Args:
         repo_path: The repository's working directory.
@@ -146,17 +162,23 @@ def _sync_git(
             one).
         local_tip: The local target's current tip, if any.
         drop_tips: Local and remote drop-branch tips to merge in.
+        remote_target_tips: Remote peers' direct target-bookmark tips to
+            merge in (design.md §13.1 step 6) — distinct from `drop_tips`,
+            since a peer may have advanced `target` directly without ever
+            publishing a drop branch.
 
     Raises:
         click.ClickException: If there's nothing to sync (`local_tip` is
-            `None` and `drop_tips` is empty), or the merge conflicts —
-            `git_backend.integrate` never publishes a conflicted result
-            (design.md §13.2), so a conflict here surfaces as a command
-            failure rather than a partial publish.
+            `None` and both `drop_tips` and `remote_target_tips` are
+            empty), or the merge conflicts — `git_backend.integrate` never
+            publishes a conflicted result (design.md §13.2), so a conflict
+            here surfaces as a command failure rather than a partial
+            publish.
     """
-    if drop_tips:
+    candidates = drop_tips + remote_target_tips
+    if candidates:
         try:
-            merged_commit = git_integrate(repo_path, target, [t.name for t in drop_tips])
+            merged_commit = git_integrate(repo_path, target, [t.name for t in candidates])
         except GitMergeConflict as e:
             raise click.ClickException(str(e)) from e
     elif local_tip is not None:
@@ -177,6 +199,7 @@ def _sync_jj(
     remotes: list[str],
     local_tip: RefTip | None,
     drop_tips: list[RefTip],
+    remote_target_tips: list[RefTip],
     conflict_capable: bool,
 ) -> None:
     """The jj-backend half of `sync`: reduce, integrate once, then publish to each remote if allowed.
@@ -188,6 +211,10 @@ def _sync_jj(
         remotes: The remotes to publish to (design.md §12.4).
         local_tip: The local target's current tip, if any.
         drop_tips: Local and remote drop-branch tips to merge in.
+        remote_target_tips: Remote peers' direct target-bookmark tips to
+            merge in (design.md §12.2 step 6) — distinct from `drop_tips`,
+            since a peer may have advanced `target` directly without ever
+            publishing a drop branch.
         conflict_capable: Whether the remotes in `remotes` may receive an
             unresolved conflict, applied uniformly to all of them (the
             node registry's per-remote `conflict_capable` from
@@ -197,7 +224,8 @@ def _sync_jj(
 
     Raises:
         click.ClickException: If there's nothing to sync (`local_tip` is
-            `None` and `drop_tips` is empty).
+            `None` and both `drop_tips` and `remote_target_tips` are
+            empty).
 
     A single remaining head after `reduce_to_heads` fast-forwards the
     bookmark instead of creating a redundant merge commit (design.md
@@ -208,10 +236,15 @@ def _sync_jj(
     results go to all of them, a conflicted result only to the ones marked
     conflict-capable, and the rest are reported as blocked.
     """
-    # design.md §12.2 step 6-7: candidates are the local target plus every
-    # drop tip, reduced to a minimal antichain of heads before integrating.
+    # design.md §12.2 step 6-7: candidates are the local target, every drop
+    # tip, and every remote target tip, reduced to a minimal antichain of
+    # heads before integrating.
     candidate_ids = list(
-        dict.fromkeys(([local_tip.commit_id] if local_tip else []) + [t.commit_id for t in drop_tips])
+        dict.fromkeys(
+            ([local_tip.commit_id] if local_tip else [])
+            + [t.commit_id for t in drop_tips]
+            + [t.commit_id for t in remote_target_tips]
+        )
     )
     if not candidate_ids:
         raise click.ClickException(f"no local {target!r} to sync")
