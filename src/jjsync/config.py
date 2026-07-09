@@ -64,6 +64,24 @@ class ProjectConfig(BaseModel):
     node_id: str
 
 
+class TargetConfig(BaseModel):
+    """One target's sync configuration, parsed from a ``[targets.<name>]`` table (design.md §8.2).
+
+    Only models `remotes` so far — `publish_drop`, `publish_direct`, and
+    `conflict_policy` from design.md §8.2's full example aren't parsed yet;
+    add them here as a caller actually needs them, per the project's
+    tracer-bullet convention, not speculatively.
+
+    Attributes:
+        remotes: The remotes this target syncs against (design.md §12.2
+            step 4: "Fetch target remotes" — this is that list).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    remotes: list[str]
+
+
 def parse_project_config(toml_text: str) -> ProjectConfig:
     """Parse the top-level fields of a ``.jjsync.toml`` document.
 
@@ -89,6 +107,38 @@ def parse_project_config(toml_text: str) -> ProjectConfig:
     if "node_id" not in data:
         raise ValueError("invalid .jjsync.toml: missing required field node_id")
     return ProjectConfig(node_id=data["node_id"])
+
+
+def parse_target_config(toml_text: str, target: str) -> TargetConfig:
+    """Parse the ``[targets.<target>]`` table of a ``.jjsync.toml`` document.
+
+    Args:
+        toml_text: The config file contents.
+        target: The target name whose table to extract.
+
+    Returns:
+        A `TargetConfig` with `target`'s `remotes` list.
+
+    Raises:
+        ValueError: If `toml_text` isn't valid TOML, if there's no
+            ``[targets.<target>]`` table, or if its fields don't match
+            `TargetConfig`'s types (pydantic's `ValidationError` is a
+            `ValueError` subclass).
+
+    Example:
+        >>> parse_target_config(
+        ...     '[targets.main]\\nremotes = ["origin", "nas"]\\n', "main"
+        ... ).remotes
+        ['origin', 'nas']
+    """
+    try:
+        data = tomllib.loads(toml_text)
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError(f"invalid .jjsync.toml: {e}") from e
+    targets = data.get("targets", {})
+    if target not in targets:
+        raise ValueError(f"invalid .jjsync.toml: no [targets.{target}] table")
+    return TargetConfig(remotes=targets[target]["remotes"])
 
 
 def resolve_node_id(repo_path: Path, node_id: str | None) -> str:
