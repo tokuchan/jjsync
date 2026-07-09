@@ -90,6 +90,55 @@ def fetch_cmd(target: str, remote: str | None) -> None:
         click.echo(f"Fetched {r}")
 
 
+@cli.command(name="integrate")
+@click.argument("target")
+@click.option(
+    "--remote",
+    default=None,
+    help="Remote to consider candidates from. Falls back to [targets.<target>].remotes "
+    "in .jjsync.toml if omitted.",
+)
+def integrate_cmd(target: str, remote: str | None) -> None:
+    """Integrate `target` from already-fetched refs, without publishing (design.md §11.3).
+
+    Unlike `sync`, this does not fetch first — run `jjsync fetch` before it
+    if the remote-tracking refs need updating.
+    \f
+
+    Args:
+        target: The sync target name.
+        remote: A single remote to consider candidates from, or `None` to
+            use every remote listed in `.jjsync.toml`'s
+            ``[targets.<target>]`` table.
+
+    Raises:
+        click.ClickException: If `remote` is `None` and `.jjsync.toml` has
+            no usable `[targets.<target>].remotes`, if there's no local
+            `target` and no candidates to integrate, or (git backend) if
+            the merge conflicts.
+    """
+    repo_path = Path.cwd()
+    try:
+        remotes = resolve_remotes(repo_path, target, remote)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    backend = detect_backend(repo_path)
+    with sync_lock(repo_path, backend=backend):
+        local_tips = list_ref_tips(repo_path, target)
+        remote_drop_tips = [t for r in remotes for t in list_remote_drop_tips(repo_path, r, target)]
+        remote_target_tips = [t for t in list_remote_target_tips(repo_path, target) if t.remote in remotes]
+        local_tip = next((t for t in local_tips if t.source == "local"), None)
+        drop_tips = [t for t in local_tips if t.source == "drop"] + remote_drop_tips
+
+        if backend == "jj":
+            commit_id, conflicted = _integrate_jj(repo_path, target, local_tip, drop_tips, remote_target_tips)
+            suffix = " (conflicted)" if conflicted else ""
+            click.echo(f"Integrated {target}: {commit_id}{suffix}")
+        else:
+            commit_id = _integrate_git(repo_path, target, local_tip, drop_tips, remote_target_tips)
+            click.echo(f"Integrated {target}: {commit_id}")
+
+
 @cli.command()
 @click.argument("target")
 @click.option(
