@@ -18,11 +18,12 @@ from jjsync.backend.git_backend import (
 )
 from jjsync.backend.git_backend import integrate as git_integrate
 from jjsync.config import parse_node_registry, resolve_node_id, resolve_remotes
+from jjsync.doctor import run_doctor_checks
 from jjsync.integrate import reduce_to_heads
 from jjsync.lock import sync_lock
 from jjsync.model import RefTip
 from jjsync.publish import PublishDestination, build_publish_plan
-from jjsync.report import render_node_list_report, render_scan_report
+from jjsync.report import render_doctor_report, render_node_list_report, render_scan_report
 
 
 @click.group()
@@ -518,6 +519,23 @@ def nodes_list() -> None:
         raise click.ClickException(f"no node registry: add [nodes.*] tables to {config_path}")
     registry = parse_node_registry(config_path.read_text())
     render_node_list_report(Console(), nodes=registry)
+
+
+@cli.command()
+def doctor() -> None:
+    """Run read-only repo/config health checks (design.md §11 `jjsync doctor`).
+    \f
+
+    Raises:
+        click.ClickException: If any check has status ``"fail"`` — the
+            checks themselves already ran and are printed either way; this
+            only controls the process exit code.
+    """
+    repo_path = Path.cwd()
+    checks = run_doctor_checks(repo_path)
+    render_doctor_report(Console(), checks=checks)
+    if any(check.status == "fail" for check in checks):
+        raise click.ClickException("one or more checks failed")
 
 
 def main() -> None:

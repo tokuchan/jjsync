@@ -1,0 +1,8 @@
+ check           status  detail               
+ git binary      OK      found on PATH        
+ git repository  OK      is a git repository  
+ jj binary       <varies by machine>
+ backend         OK      git                  
+ .jjsync.toml    OK      found                
+ node_id         OK      asgard               
+ node registry   OK      1 node(s) configured 
