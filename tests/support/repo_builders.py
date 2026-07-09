@@ -124,3 +124,8 @@ def make_drop_branch(repo_path: Path, sender_id: str, encoded_target: str, ref: 
     """Create ``refs/heads/synced/<sender_id>/<encoded_target>`` pointing at `ref`."""
     branch = f"refs/heads/synced/{sender_id}/{encoded_target}"
     _run(["git", "update-ref", branch, ref], cwd=repo_path)
+
+
+def delete_branch(repo_path: Path, branch: str) -> None:
+    """``git branch -D branch`` -- delete a local branch outright."""
+    _run(["git", "branch", "-D", branch], cwd=repo_path)

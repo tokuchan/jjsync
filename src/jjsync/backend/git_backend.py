@@ -52,8 +52,16 @@ def fetch(repo_path: Path, remote: str) -> None:
             unknown remote name, etc.) — wraps the raw subprocess failure
             so callers get a clean, typed error instead of a bare
             `subprocess.CalledProcessError` (design.md §19.3).
+
+    ``--prune`` (design.md §11.2) removes local remote-tracking refs whose
+    branch no longer exists on `remote` — without it, a drop branch
+    deleted on the remote would keep being read back by
+    `list_remote_drop_tips` forever, letting `reduce_to_heads` resurrect
+    abandoned work that both sides have already moved past.
     """
-    result = subprocess.run(["git", "fetch", "-q", remote], cwd=repo_path, capture_output=True, text=True)
+    result = subprocess.run(
+        ["git", "fetch", "-q", "--prune", remote], cwd=repo_path, capture_output=True, text=True
+    )
     if result.returncode != 0:
         raise FetchFailed(f"fetch from {remote!r} failed: {result.stderr.strip()}")
 
