@@ -60,6 +60,36 @@ def scan(target: str, node_id: str | None) -> None:
     render_scan_report(console, target=target, node_id=resolved_node_id, backend=backend, tips=tips)
 
 
+@cli.command(name="fetch")
+@click.argument("target")
+@click.option(
+    "--remote",
+    default=None,
+    help="Remote to fetch. Falls back to [targets.<target>].remotes in .jjsync.toml if omitted.",
+)
+def fetch_cmd(target: str, remote: str | None) -> None:
+    """Fetch `target`'s configured remotes, without integrating or publishing (design.md §11.2).
+    \f
+
+    Args:
+        target: The sync target name.
+        remote: A single remote to fetch, or `None` to use every remote
+            listed in `.jjsync.toml`'s ``[targets.<target>]`` table.
+
+    Raises:
+        click.ClickException: If `remote` is `None` and `.jjsync.toml` has
+            no usable `[targets.<target>].remotes`.
+    """
+    repo_path = Path.cwd()
+    try:
+        remotes = resolve_remotes(repo_path, target, remote)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    for r in remotes:
+        fetch(repo_path, r)
+        click.echo(f"Fetched {r}")
+
+
 @cli.command()
 @click.argument("target")
 @click.option(
