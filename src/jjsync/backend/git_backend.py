@@ -251,6 +251,47 @@ def list_remote_drop_tips(repo_path: Path, remote: str, target: str) -> list[Ref
     return tips
 
 
+def find_stale_local_drop_refs(repo_path: Path, target: str) -> list[RefTip]:
+    """Find local drop branches for `target` already absorbed into the local target (design.md §11 `cleanup`).
+
+    Args:
+        repo_path: The repository's working directory.
+        target: The sync target name.
+
+    Returns:
+        Every local ``refs/heads/synced/<sender>/<encoded target>`` tip
+        whose commit is already an ancestor of (or equal to) the local
+        `target` branch's tip — i.e. carries no information `target`
+        doesn't already have. Empty if there's no local `target` to
+        compare against, or none qualify.
+
+    Only ever considers local refs (`list_ref_tips`) — never touches
+    remote-tracking drop refs, which `fetch`'s ``--prune`` already keeps
+    in sync with what the remote itself has.
+    """
+    tips = list_ref_tips(repo_path, target)
+    local_tip = next((t for t in tips if t.source == "local"), None)
+    if local_tip is None:
+        return []
+    return [
+        t for t in tips if t.source == "drop" and is_ancestor(repo_path, t.commit_id, local_tip.commit_id)
+    ]
+
+
+def delete_ref(repo_path: Path, refname: str) -> None:
+    """Delete a local ref outright (design.md §11 `jjsync cleanup`).
+
+    Args:
+        repo_path: The repository's working directory.
+        refname: The full ref name to delete (e.g.
+            ``refs/heads/synced/laptop/main``).
+
+    Preconditions:
+        `refname` must already exist in `repo_path`.
+    """
+    subprocess.run(["git", "update-ref", "-d", refname], cwd=repo_path, check=True)
+
+
 def is_ancestor(repo_path: Path, ancestor: str, descendant: str) -> bool:
     """Check whether `ancestor` is an ancestor of (or equal to) `descendant`.
 

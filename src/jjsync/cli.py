@@ -9,7 +9,9 @@ from rich.console import Console
 from jjsync.backend import detect_backend, jj_backend
 from jjsync.backend.git_backend import (
     GitMergeConflict,
+    delete_ref,
     fetch,
+    find_stale_local_drop_refs,
     is_ancestor,
     list_ref_tips,
     list_remote_drop_tips,
@@ -630,6 +632,35 @@ def nodes_classify(node_id: str, kind: Literal["jj", "git", "unknown"]) -> None:
     except ValueError as e:
         raise click.ClickException(str(e)) from e
     click.echo(f"Classified node {node_id!r} as {kind!r}")
+
+
+@cli.command()
+@click.argument("target")
+@click.option("--yes", is_flag=True, default=False, help="Actually delete. Without it, only report.")
+def cleanup(target: str, yes: bool) -> None:
+    """Delete local drop branches already absorbed into `target` (design.md §11 `jjsync cleanup`).
+
+    Dry-run by default. Only ever considers local
+    ``refs/heads/synced/*/<target>`` branches whose commit is already an
+    ancestor of `target`'s current tip — remote refs are never touched.
+    \f
+
+    Args:
+        target: The sync target name.
+        yes: If `True`, actually delete the stale refs found. Otherwise
+            only report what would be deleted.
+    """
+    repo_path = Path.cwd()
+    stale = find_stale_local_drop_refs(repo_path, target)
+    if not stale:
+        click.echo(f"No stale local drop branches for {target!r}")
+        return
+    for tip in stale:
+        if yes:
+            delete_ref(repo_path, tip.name)
+            click.echo(f"Deleted {tip.name}")
+        else:
+            click.echo(f"Would delete {tip.name} (pass --yes to actually delete)")
 
 
 @cli.command()
