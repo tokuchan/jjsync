@@ -23,7 +23,12 @@ from jjsync.integrate import reduce_to_heads
 from jjsync.lock import sync_lock
 from jjsync.model import RefTip
 from jjsync.publish import PublishDestination, build_publish_plan
-from jjsync.report import render_doctor_report, render_node_list_report, render_scan_report
+from jjsync.report import (
+    render_doctor_report,
+    render_graph_report,
+    render_node_list_report,
+    render_scan_report,
+)
 
 
 @click.group()
@@ -59,6 +64,24 @@ def scan(target: str, node_id: str | None) -> None:
     tips = scan_tips(repo_path, target)
     console = Console()
     render_scan_report(console, target=target, node_id=resolved_node_id, backend=backend, tips=tips)
+
+
+@cli.command()
+@click.argument("target")
+def graph(target: str) -> None:
+    """Print `target`'s tips as a tree instead of a table (design.md §11 `jjsync graph`).
+    \f
+
+    Same read-only data as `scan` (local/drop/remote-target tips), just a
+    different rendering — unlike `scan`, doesn't need a node id, since
+    nothing here displays it.
+
+    Args:
+        target: The sync target name.
+    """
+    repo_path = Path.cwd()
+    tips = scan_tips(repo_path, target)
+    render_graph_report(Console(), target=target, tips=tips)
 
 
 @cli.command(name="fetch")

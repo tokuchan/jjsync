@@ -1,0 +1,3 @@
+main
+├── refs/heads/main (<sha:0>) 
+└── synced/laptop/main (<sha:0>) 

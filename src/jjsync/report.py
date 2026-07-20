@@ -2,6 +2,7 @@
 
 from rich.console import Console
 from rich.table import Table
+from rich.tree import Tree
 
 from jjsync.config import NodeInfo
 from jjsync.doctor import DoctorCheck
@@ -75,6 +76,29 @@ def render_node_list_report(console: Console, *, nodes: dict[str, NodeInfo]) -> 
     for node_id, info in nodes.items():
         table.add_row(node_id, info.kind, str(info.conflict_capable), str(info.trusted))
     console.print(table)
+
+
+def render_graph_report(console: Console, *, target: str, tips: list[RefTip]) -> None:
+    """Print `target`'s tips as a Rich `Tree` (design.md §11 `jjsync graph`).
+
+    Args:
+        console: The Rich console to print to.
+        target: The sync target name, rendered as the tree's root.
+        tips: The ref tips to render — typically the output of
+            `jjsync.backend.git_backend.scan_tips`. Same data `scan`
+            renders as a table; this is a tree view of it, not a
+            different data source.
+    """
+    tree = Tree(target)
+    for tip in tips:
+        if tip.source == "local":
+            tree.add(f"{tip.name} ({tip.commit_id[:7]}) [local bookmark]")
+        elif tip.source == "drop":
+            tree.add(f"synced/{tip.sender_id}/{tip.target} ({tip.commit_id[:7]}) [drop branch]")
+        else:
+            status = "same as local" if tip.relationship == "same" else tip.relationship
+            tree.add(f"{tip.target}@{tip.remote} ({tip.commit_id[:7]}) [{status}]")
+    console.print(tree)
 
 
 _STATUS_LABEL = {"ok": "OK", "warn": "WARN", "fail": "FAIL"}
