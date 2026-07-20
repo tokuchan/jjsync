@@ -456,6 +456,37 @@ def _publish_jj(
         click.echo(f"  Next: resolve conflicts in {target!r} locally")
 
 
+@cli.command(name="resolve")
+@click.argument("target")
+@click.option(
+    "--tool",
+    default=None,
+    help="Merge tool name for `jj resolve --tool`. jj's built-in :ours/:theirs need no "
+    "external config; omit to use jj's own configured default (normally interactive).",
+)
+def resolve_cmd(target: str, tool: str | None) -> None:
+    """Resolve `target`'s conflicts via jj's merge-tool mechanism (design.md §11.4, jj backend only).
+    \f
+
+    Args:
+        target: The sync target name.
+        tool: The merge tool to pass through to ``jj resolve --tool``.
+
+    Raises:
+        click.ClickException: If the detected backend isn't jj, or
+            ``jj resolve`` fails.
+    """
+    repo_path = Path.cwd()
+    backend = detect_backend(repo_path)
+    if backend != "jj":
+        raise click.ClickException("resolve is only meaningful on the jj backend")
+    try:
+        jj_backend.resolve(repo_path, target, tool)
+    except RuntimeError as e:
+        raise click.ClickException(str(e)) from e
+    click.echo(f"Resolved {target!r}")
+
+
 @cli.command(name="publish")
 @click.argument("target")
 @click.option(

@@ -108,6 +108,37 @@ def fast_forward(repo_path: Path, target: str, commit: str) -> None:
     _jj(repo_path, ["bookmark", "set", target, "-r", commit])
 
 
+def resolve(repo_path: Path, target: str, tool: str | None = None) -> None:
+    """Resolve `target`'s conflicts via ``jj resolve`` (design.md §11.4).
+
+    Args:
+        repo_path: The repository's working directory.
+        target: The bookmark whose revision to resolve.
+        tool: The merge tool name to pass as ``jj resolve --tool``. jj's
+            built-in ``:ours``/``:theirs`` names need no external config
+            and are useful for scripted/non-interactive resolution; any
+            other name must already be configured under
+            ``[merge-tools.<name>]``. `None` uses jj's own configured
+            default tool, which is normally interactive.
+
+    Preconditions:
+        `target` must already be resolvable in `repo_path`.
+
+    Postconditions:
+        On return, `target` no longer points at a conflicted commit,
+        and jj has already moved the bookmark to the resolved revision
+        (jj's own behavior when resolving a commit a bookmark points at).
+
+    Raises:
+        RuntimeError: If ``jj resolve`` fails — e.g. the tool exits
+            without resolving every conflict.
+    """
+    args = ["resolve", "-r", target]
+    if tool is not None:
+        args += ["--tool", tool]
+    _jj(repo_path, args)
+
+
 def publish_conflicted(repo_path: Path, remote: str, node_id: str, target: str, commit: str) -> str:
     """Publish a conflicted jj integration to a conflict-capable peer.
 
