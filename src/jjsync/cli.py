@@ -1,6 +1,7 @@
 """jjsync's Click command surface: `scan` and `sync` (design.md §11, §21)."""
 
 from pathlib import Path
+from typing import Literal
 
 import click
 from rich.console import Console
@@ -17,7 +18,7 @@ from jjsync.backend.git_backend import (
     scan_tips,
 )
 from jjsync.backend.git_backend import integrate as git_integrate
-from jjsync.config import parse_node_registry, resolve_node_id, resolve_remotes
+from jjsync.config import add_node, classify_node, parse_node_registry, resolve_node_id, resolve_remotes
 from jjsync.doctor import run_doctor_checks
 from jjsync.integrate import reduce_to_heads
 from jjsync.lock import sync_lock
@@ -573,6 +574,62 @@ def nodes_list() -> None:
         raise click.ClickException(f"no node registry: add [nodes.*] tables to {config_path}")
     registry = parse_node_registry(config_path.read_text())
     render_node_list_report(Console(), nodes=registry)
+
+
+@nodes.command("add")
+@click.argument("node_id")
+@click.option(
+    "--kind",
+    type=click.Choice(["jj", "git", "unknown"]),
+    default="unknown",
+    help="The new node's backend kind.",
+)
+@click.option("--conflict-capable", is_flag=True, default=False, help="Whether the node is conflict-capable.")
+@click.option("--trusted", is_flag=True, default=False, help="Whether the node is trusted.")
+def nodes_add(
+    node_id: str, kind: Literal["jj", "git", "unknown"], conflict_capable: bool, trusted: bool
+) -> None:
+    """Add a new node to the registry (design.md §11 `jjsync nodes add`).
+    \f
+
+    Args:
+        node_id: The new node's id.
+        kind: The new node's backend kind.
+        conflict_capable: Whether the new node is conflict-capable.
+        trusted: Whether the new node is trusted.
+
+    Raises:
+        click.ClickException: If `node_id` is invalid, or already exists.
+    """
+    repo_path = Path.cwd()
+    try:
+        add_node(repo_path, node_id, kind=kind, conflict_capable=conflict_capable, trusted=trusted)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    click.echo(f"Added node {node_id!r}")
+
+
+@nodes.command("classify")
+@click.argument("node_id")
+@click.argument("kind", type=click.Choice(["jj", "git", "unknown"]))
+def nodes_classify(node_id: str, kind: Literal["jj", "git", "unknown"]) -> None:
+    """Reclassify an existing node's backend kind (design.md §11 `jjsync nodes classify`).
+    \f
+
+    Args:
+        node_id: The node to update.
+        kind: The new backend kind.
+
+    Raises:
+        click.ClickException: If there's no ``.jjsync.toml``, or no
+            ``[nodes.<node_id>]`` table for `node_id`.
+    """
+    repo_path = Path.cwd()
+    try:
+        classify_node(repo_path, node_id, kind)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    click.echo(f"Classified node {node_id!r} as {kind!r}")
 
 
 @cli.command()

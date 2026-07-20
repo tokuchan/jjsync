@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 from typing import Literal
 
+import tomlkit
 from pydantic import BaseModel, ConfigDict
 
 #: A valid node id (design.md §5.1): no slashes, matches this in full.
@@ -242,3 +243,82 @@ def parse_node_registry(toml_text: str) -> dict[str, NodeInfo]:
         )
         for node_id, fields in nodes.items()
     }
+
+
+def add_node(
+    repo_path: Path,
+    node_id: str,
+    *,
+    kind: Literal["jj", "git", "unknown"],
+    conflict_capable: bool,
+    trusted: bool,
+) -> None:
+    """Add a new ``[nodes.<node_id>]`` table to ``.jjsync.toml`` (design.md §11 `jjsync nodes add`).
+
+    Args:
+        repo_path: The directory containing (or to create) ``.jjsync.toml``.
+        node_id: The new node's id.
+        kind: The new node's backend kind.
+        conflict_capable: Whether the new node may receive unresolved jj
+            conflict commits.
+        trusted: Whether the new node may influence direct target movement.
+
+    Preconditions:
+        `node_id` must match ``[A-Za-z0-9._-]+`` (design.md §5.1) and must
+        not already have a ``[nodes.<node_id>]`` table.
+
+    Postconditions:
+        ``.jjsync.toml`` (created if it didn't exist) gains a
+        ``[nodes.<node_id>]`` table with these fields; any existing
+        content — including comments and formatting — is preserved via
+        `tomlkit`'s round-trip parsing (unlike `tomllib`, which discards
+        both on read).
+
+    Raises:
+        ValueError: If `node_id` is invalid, or a ``[nodes.<node_id>]``
+            table already exists.
+    """
+    if not NODE_ID_PATTERN.match(node_id):
+        raise ValueError(f"invalid node id {node_id!r}: must match [A-Za-z0-9._-]+ (no slashes)")
+    config_path = repo_path / ".jjsync.toml"
+    doc = tomlkit.parse(config_path.read_text()) if config_path.exists() else tomlkit.document()
+    nodes = doc.setdefault("nodes", tomlkit.table(is_super_table=True))
+    if node_id in nodes:
+        raise ValueError(f"node {node_id!r} already exists in .jjsync.toml")
+    table = tomlkit.table()
+    table["kind"] = kind
+    table["conflict_capable"] = conflict_capable
+    table["trusted"] = trusted
+    nodes[node_id] = table
+    config_path.write_text(tomlkit.dumps(doc))
+
+
+def classify_node(repo_path: Path, node_id: str, kind: Literal["jj", "git", "unknown"]) -> None:
+    """Update an existing node's ``kind`` field (design.md §11 `jjsync nodes classify`).
+
+    Args:
+        repo_path: The directory containing ``.jjsync.toml``.
+        node_id: The node to update.
+        kind: The new backend kind.
+
+    Preconditions:
+        ``.jjsync.toml`` must exist and already have a
+        ``[nodes.<node_id>]`` table.
+
+    Postconditions:
+        Only `node_id`'s ``kind`` field changes; every other field,
+        comment, and formatting in ``.jjsync.toml`` is preserved
+        (`tomlkit` round-trip, same as `add_node`).
+
+    Raises:
+        ValueError: If ``.jjsync.toml`` doesn't exist, or has no
+            ``[nodes.<node_id>]`` table.
+    """
+    config_path = repo_path / ".jjsync.toml"
+    if not config_path.exists():
+        raise ValueError(f"no .jjsync.toml found at {config_path}")
+    doc = tomlkit.parse(config_path.read_text())
+    if "nodes" not in doc or node_id not in doc["nodes"]:
+        raise ValueError(f"node {node_id!r} not found in .jjsync.toml")
+    doc["nodes"][node_id]["kind"] = kind
+    config_path.write_text(tomlkit.dumps(doc))
